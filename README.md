@@ -28,10 +28,18 @@ untuk main sendiri. Room disimpan di memori: hilang saat server dimatikan atau 3
 ## Kontrol
 
 WASD jalan, Shift lari, Spasi lompat, mouse memutar kamera, roda mouse zoom, E aksi, R duduk, T rebahan, Q minum,
-F makan, L senter, C merunduk dan tahan angin, P foto, G melambai, M suara,
+F makan, L senter, C merunduk dan tahan angin, P foto, G melambai, I ransel, M peta besar, N suara,
 Enter chat, V bicara dekat, B bicara lewat HT (di room),
-Tab (tahan) lihat semua info, H atur tampilan layar, Esc jeda. Di layar sentuh tersedia joystick dan tombol,
+Esc jeda. Semua info selalu tampil di layar. Di layar sentuh tersedia joystick dan tombol,
 dan game selalu tampil horizontal walau HP dipegang tegak.
+
+## Peta dan batas jalur
+
+Peta 3D di kiri bawah (`js/map.js`) dibuat dari data ketinggian gunung yang sama dengan dunianya: jalur, pos, puncak,
+teman satu room, dan posisimu (tanda KAMU). Klik peta atau tekan M untuk membesarkan, geser untuk memutar, gulir untuk zoom.
+
+Pendaki dibatasi dinding tak terlihat 3 m dari garis tengah jalur (`LEBAR` di `js/main.js`). Area basecamp, pos, camp,
+puncak, dan lorong ke bangku, warung, serta mata air tetap terbuka.
 
 ## Kualitas grafis
 

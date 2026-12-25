@@ -1,7 +1,7 @@
 // Pendaki lain di room: satu geometri gabungan, tulang di tekstur, 3 tingkat detail = 3 draw call untuk 40 orang
 import * as T from 'three';
-import {patch,depthMat} from './gfx.js';
-import {Hiker,BONES,REST,PAL,bakeHiker,col,fabric,outfit} from './hiker.js';
+import {patch,depthMat,BUMP} from './gfx.js';
+import {Hiker,BONES,REST,PAL,bakeHiker,col,fabric,outfit,KAINC,KAINN} from './hiker.js';
 import {noise,clamp,damp,lerp} from './util.js';
 export const MAXP=40;const NB=24,PX=NB*3,TW=PX+9,[PKC,PKS,PKP,PONY,PL,PR,GEAR]=[17,18,19,20,21,22,23];
 const SL='abpkthsu',SENT=Object.fromEntries([...SL].map((k,i)=>[k,-1-i]));
@@ -26,7 +26,7 @@ async function build(){const C=await bakeHiker(),cc=new T.Color(),hex=(h,q=1)=>{
    for(const s of[0,1])o.push(R(bi.chest==null?0:PKC,new T.PlaneGeometry(.085,.028).rotateY(Math.PI),s?0xefece4:0xc4121c,[.8,0,0],0,1.269-s*.028,-.4535))}
   o.push(R(bi.head,new T.CylinderGeometry(.017,.019,.022,l?6:14).rotateX(Math.PI/2),0x222222,[.4,0,1],0,1.70,.101));
   {const g=new T.SphereGeometry(.05,l?7:14,l?6:18),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)/.05,w=1+.09*Math.sin(Math.atan2(p.getZ(i),p.getX(i))*13)*(l?0:1);p.setXYZ(i,p.getX(i)*w*(.55+.35*(y+1)*.5),y*.12,p.getZ(i)*w*.62-.02*(1-y))}g.computeVertexNormals();o.push([PONY,g,0x14100d,[.55,0,0]])}
-  for(const b of[PL,PR]){const c=(r1,r2,h,y,x,m)=>o.push([b,new T.CylinderGeometry(r1,r2,h,l>1?3:l?5:9,1,l>0).translate(0,y,0),x,m]);if(l){c(l>1?.012:.0095,l>1?.010:.007,1.02,-.6,0x9aa0a4,[.4,0,0]);c(.0165,.0145,.17,-.01,0x161616,[.7,0,0])}else{c(.0085,.0075,.55,-.42,0x9aa0a4,[.32,0,0]);c(.0065,.005,.42,-.88,0x9aa0a4,[.32,0,0]);c(.0155,.0135,.15,-.02,0x161616,[.7,0,0]);c(.0175,.0155,.025,.062,0x161616,[.7,0,0]);c(.004,.028,.016,-1.02,0x161616,[.7,0,0]);c(.0035,.0015,.05,-1.105,0x9aa0a4,[.32,0,0])}}
+  for(const b of[PL,PR]){const c=(r1,r2,h,y,x,m)=>o.push([b,new T.CylinderGeometry(r1,r2,h,l>1?3:l?5:9,1,l>0).translate(0,y,0),x,m]);if(l){c(l>1?.012:.0095,l>1?.010:.007,1.02,-.6,0x9aa0a4,[.4,0,0]);c(.0165,.0145,.17,-.01,0x161616,[.7,0,0])}else{c(.0085,.0075,.64,-.375,0x9aa0a4,[.32,0,0]);c(.0065,.005,.42,-.88,0x9aa0a4,[.32,0,0]);c(.0155,.0135,.15,-.02,0x161616,[.7,0,0]);c(.0175,.0155,.025,.062,0x161616,[.7,0,0]);c(.004,.028,.016,-1.02,0x161616,[.7,0,0]);c(.0035,.0015,.05,-1.105,0x9aa0a4,[.32,0,0])}}
   return o};
  const out=[];for(let l=0;l<3;l++){const b=new Buf().cluster(body,[.0125,.024,.052][l]);for(const[bn,g,h,m]of small(l))b.add(g,()=>hex(h),m,()=>[[bn,0,0,0],[1,0,0,0]]);out.push(b)}
  return out}
@@ -38,7 +38,7 @@ const VP=/*glsl*/`uniform sampler2D tBn;attribute float aI;attribute vec4 aC,sI,
 const _m=new T.Matrix4(),_i=new T.Matrix4(),_c=new T.Color(),_p=new T.Vector3(),PI2=Math.PI*2,wrap=a=>((a+Math.PI)%PI2+PI2)%PI2-Math.PI;
 export const F={sit:1,lie:2,spot:4,air:8,brace:16,duck:32,tumble:64,wave:128,drink:256,lamp:512,bal:1024};
 export class Crowd{
- static async make(scene,low){const c=new Crowd;c.cap=low?[1,8]:[4,16];c.P=new Map;c.data=new Float32Array(TW*MAXP*4);const t=c.tex=new T.DataTexture(c.data,TW,MAXP,T.RGBAFormat,T.FloatType);t.needsUpdate=true;const u={tBn:{value:t}},o={key:'crowd',uniforms:u,vpars:VP,vpre:PRE,vnormal:'objectNormal=mat3(SK)*objectNormal;\n',vert:VT,fpars:'varying vec3 vC,vM;\n',frag:{color_fragment:'diffuseColor.rgb*=vC;',roughnessmap_fragment:'float roughnessFactor=mix(vM.x,.35,uWet*.8);diffuseColor.rgb*=1.-.3*uWet;',emissivemap_fragment:'totalEmissiveRadiance+=vec3(1.,.87,.62)*vM.z;',normal_fragment_maps:T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*vM.y;')}};
+ static async make(scene,low){const c=new Crowd;c.cap=low?[1,8]:[4,16];c.P=new Map;c.data=new Float32Array(TW*MAXP*4);const t=c.tex=new T.DataTexture(c.data,TW,MAXP,T.RGBAFormat,T.FloatType);t.needsUpdate=true;const u={tBn:{value:t}},o={key:'crowd',uniforms:u,vpars:VP+'varying vec3 vBP;',vpre:PRE,vnormal:'objectNormal=mat3(SK)*objectNormal;\n',vert:'vBP=position;'+VT,fpars:BUMP+'varying vec3 vC,vM,vBP;\n',frag:{color_fragment:'diffuseColor.rgb*=vC;',roughnessmap_fragment:'float roughnessFactor=mix(vM.x,.35,uWet*.8);diffuseColor.rgb*=1.-.3*uWet;if(vM.y>.05)'+KAINC,emissivemap_fragment:'totalEmissiveRadiance+=vec3(1.,.87,.62)*vM.z;',normal_fragment_maps:T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*vM.y;')+'\nif(vM.y>.05)'+KAINN}};
   const m=patch(new T.MeshStandardMaterial({roughness:.8,normalMap:fabric(),normalScale:new T.Vector2(.4,.4)}),o),dm=depthMat(null,o);c.group=new T.Group;c.lod=(await build()).map(b=>{const g=b.geo(MAXP),q=new T.Mesh(g,m);q.customDepthMaterial=dm;q.castShadow=q.receiveShadow=true;q.frustumCulled=false;q.tris=b.i.length/3;c.group.add(q);return q});
   // cahaya senter teman terlihat dari jauh saat gelap
   const lg=new T.BufferGeometry();lg.setAttribute('position',new T.BufferAttribute(new Float32Array(MAXP*3),3).setUsage(T.DynamicDrawUsage));lg.setDrawRange(0,0);c.lamps=new T.Points(lg,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{k:{value:1}},vertexShader:'void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(260./-p.z,3.5,64.);}',fragmentShader:'uniform float k;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.82,.52)*k*(pow(max(1.-d,0.),3.)*.35+smoothstep(.22,.0,d)),1.);}'}));c.lamps.frustumCulled=false;c.group.add(c.lamps);scene.add(c.group);c.fr=0;return c}

@@ -68,11 +68,20 @@ export function patch(mat,o={}){mat.defines={...(mat.defines||{}),WORLD_LIT:''};
   // cahaya tepi Fresnel, dan cahaya yang menembus kulit
   if(o.rim)f=f.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    {float f_=pow(1.-saturate(dot(normal,geometryViewDir)),3.5),b_=saturate(dot(geometryViewDir,-sunLights[0].direction)*.5+.5);reflectedLight.directDiffuse+=(gSunCol*(.10+.42*b_)*.32+irradiance*.10)*f_*uFx.y*(${o.rim.toFixed(2)})*(diffuseColor.rgb*.7+.12);
-   ${o.sss?'float n_=dot(normal,sunLights[0].direction),w_=saturate((n_+.45)/1.45)-saturate(n_);reflectedLight.directDiffuse+=diffuseColor.rgb*sunLights[0].color*vec3(.40,.11,.05)*w_*'+o.sss.toFixed(2)+'*uFx.y;':''}}`);
+   ${o.sss?'float n_=dot(normal,sunLights[0].direction),w_=saturate((n_+.45)/1.45)-saturate(n_);reflectedLight.directDiffuse+=diffuseColor.rgb*sunLights[0].color*vec3(.20,.085,.05)*w_*'+o.sss.toFixed(2)+'*uFx.y;':''}}`);
   if(o.trans)f=f.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    {float b=saturate(dot(geometryViewDir,-sunLights[0].direction));reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*(${o.trans.toFixed(2)})*(.22+1.5*b*b*b)*vec3(1.0,1.05,.62);}`);
   s.fragmentShader=f;if(o.debug)console.log(f)};
  mat.customProgramCacheKey=()=>o.key||'w';return mat}
+// tonjolan halus dari fungsi tinggi (meter): dh = selisih tinggi ke piksel sebelah
+export const BUMP=`vec3 bmp_(vec3 n,vec2 dh){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),a=cross(sy,n),b=cross(n,sx);float d=dot(sx,a);return normalize(abs(d)*n-sign(d)*(dh.x*a+dh.y*b));}
+ float rdg_(float x){return 1.-abs(2.*x-1.);}
+ /* lipatan pakaian (p = posisi pada badan, meter) */
+ float lipat_(vec3 p){vec2 q=vec2(p.x+p.z*.9,p.y);vec2 w=texture2D(tNoise,q*1.4).rg-.5;float a=rdg_(texture2D(tNoise,vec2(q.x*1.1+q.y*.6,q.y*2.7-q.x*.8)+w*.30).r),b=rdg_(texture2D(tNoise,vec2(q.x*2.6-q.y*1.1,q.y*3.6)+w*.5+.37).g);return a*a*a*.0075+b*b*b*.0040;}
+ /* kain tegang yang kusut (tenda, terpal) */
+ float kusut_(vec2 q){vec2 w=texture2D(tNoise,q*.35).rg-.5;float a=rdg_(texture2D(tNoise,q*vec2(.55,.22)+w*.35).r),b=rdg_(texture2D(tNoise,q*vec2(.7,1.3)-w*.4+.3).g);return a*a*a*a*.012+b*b*b*.005;}
+ float rips_(vec2 q){vec2 g=abs(fract(q*42.)-.5),f=fwidth(q*42.);float k=smoothstep(.9,.25,max(f.x,f.y));return 1.-.16*k*max(smoothstep(.40,.47,g.x),smoothstep(.40,.47,g.y));}
+`;
 export function depthMat(map,o,at=.4){const d=new T.MeshDepthMaterial({map,alphaTest:map?at:0,side:T.DoubleSide});d.onBeforeCompile=s=>{Object.assign(s.uniforms,U,o.uniforms||{});s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+COMMON+(o.vpars||'')).replace('#include <begin_vertex>',(o.vpre||'')+'\n#include <begin_vertex>\n'+(o.vert||''))};d.customProgramCacheKey=()=>(o.key||'')+'d';return d}
 
 // ---------- tekstur noise ----------
