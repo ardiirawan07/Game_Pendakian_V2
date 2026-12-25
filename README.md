@@ -37,7 +37,11 @@ dan game selalu tampil horizontal walau HP dipegang tegak.
 
 Menu Pengaturan: Rendah, Sedang, Tinggi (bawaan), Ultra. Resolusi render menyesuaikan otomatis bila FPS turun.
 
-Efek kamera (blur jarak jauh, blur gerak, kilau lensa) diatur di Pengaturan > Efek kamera: Mati, Halus, atau Sinematik. Pada kualitas Rendah bawaannya Mati.
+Efek kamera (blur jarak jauh, kilau lensa) diatur di Pengaturan > Efek kamera: Mati, Halus, atau Sinematik. Pada kualitas Rendah bawaannya Mati.
+
+Semua kualitas memakai efek yang sama dengan kekuatan dan jumlah sampel berbeda (lihat `QL` di `js/main.js`): noise prosedural, normal map, peta kekasaran, ambient occlusion, bayangan matahari lembut, subsurface scattering, refleksi planar dan kaustik danau, cahaya tepi Fresnel, kabut volumetrik, bloom, dan tone mapping ACES filmic.
+
+Resolusi render dibatasi per kualitas (`px`) dan turun otomatis bila fps rendah.
 
 ## Aset pihak ketiga
 

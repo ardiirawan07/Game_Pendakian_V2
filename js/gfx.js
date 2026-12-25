@@ -2,12 +2,12 @@
 import * as T from 'three';
 import {view,rng,fbm,clamp,smooth,lerp} from './util.js';
 import {SIZE,N,FN,FSIZE} from './world.js';
-export const U={tH:{value:null},tFH:{value:null},tN:{value:null},tMask:{value:null},tTrail:{value:null},tSun:{value:null},tNoise:{value:null},t3D:{value:null},
+export const U={uFx:{value:new T.Vector4(1,1,1,1)},tH:{value:null},tFH:{value:null},tN:{value:null},tMask:{value:null},tTrail:{value:null},tSun:{value:null},tNoise:{value:null},t3D:{value:null},
  uSun:{value:new T.Vector3(0,1,0)},uSunCol:{value:new T.Color()},uTime:{value:0},uWind:{value:new T.Vector3(1,.35,.5)},uCam:{value:new T.Vector3()},uCloudSh:{value:.55},uWet:{value:0},uPlayer:{value:new T.Vector3()},
  tSky:{value:null},tAmb:{value:null},uGrass:{value:new T.Color()},uDry:{value:.4},uDark:{value:0},uNight:{value:0},
  /* cuaca & benturan */uRain:{value:0},uPud:{value:0},uDrift:{value:new T.Vector2()},uRoof:{value:new T.Vector4()},uRoofS:{value:new T.Vector2()},uHit:{value:new T.Vector4(0,0,-99,0)},uStepW:{value:[0,1,2,3].map(()=>new T.Vector3(0,0,-99))}};
 export const COMMON=/*glsl*/`
-uniform sampler2D tH,tFH,tN,tMask,tTrail,tSun,tNoise;uniform vec3 uSun,uWind,uCam,uPlayer,uSunCol,uGrass;uniform float uTime,uCloudSh,uWet,uDry,uDark,uNight,uRain,uPud;uniform vec2 uDrift,uRoofS;uniform vec4 uRoof,uHit;uniform vec3 uStepW[4];
+uniform sampler2D tH,tFH,tN,tMask,tTrail,tSun,tNoise;uniform vec3 uSun,uWind,uCam,uPlayer,uSunCol,uGrass;uniform vec4 uFx;uniform float uTime,uCloudSh,uWet,uDry,uDark,uNight,uRain,uPud;uniform vec2 uDrift,uRoofS;uniform vec4 uRoof,uHit;uniform vec3 uStepW[4];
 const float WS=${SIZE.toFixed(1)},WN=${N.toFixed(1)},FS=${FSIZE.toFixed(1)};
 vec2 nuv(vec2 p){return p/WS+.5;}
 float cub(sampler2D t,vec2 uv,float n){vec2 c=uv*n-.5,f=fract(c);c-=f;vec2 f2=f*f,f3=f2*f;
@@ -27,20 +27,31 @@ vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yz
 `;
 // bayangan matahari lembut: penumbra melebar mengikuti jarak penghalang (dalam meter, sama di kedua kaskade)
 {const c=T.ShaderChunk;let s=c.shadowmap_pars_fragment;const i=s.indexOf('float cascadeShadow = getShadow('),j=s.indexOf(');\n',s.indexOf('* shadowWorldPosition',i)-1)+2;if(i<0)console.warn('chunk shadow');
- s=s.slice(0,i)+'float cascadeShadow = mix(1.,sunSoft(shadowMap,sunShadowMatrix[cascadeOffset+i],vSunShadowWorldPosition.xyz,gn_,i==0?SUN_TAPS:SUN_TAPS/2),sunLightShadow.shadowIntensity);'+s.slice(j);
+ s=s.slice(0,i)+'float cascadeShadow = mix(1.,sunSoft(shadowMap,sunShadowMatrix[cascadeOffset+i],vSunShadowWorldPosition.xyz,gn_,i==0?SUN_N:SUN_N/2),sunLightShadow.shadowIntensity);'+s.slice(j);
  s=s.replace('float viewDepth = vSunShadowWorldPosition.w;','float viewDepth = vSunShadowWorldPosition.w;vec3 gn_=normalize(cross(dFdx(vSunShadowWorldPosition.xyz),dFdy(vSunShadowWorldPosition.xyz))+vec3(0.,1e-9,0.));');
- s=s.replace('float getSunShadow(',/*glsl*/`float sunSoft(sampler2DShadow m,mat4 M,vec3 P,vec3 N,int taps){vec3 X=vec3(M[0].x,M[1].x,M[2].x),Y=vec3(M[0].y,M[1].y,M[2].y),Z=vec3(M[0].z,M[1].z,M[2].z);float ux=length(X),uy=length(Y),uz=length(Z);
+ s=s.replace('float getSunShadow(',/*glsl*/`
+#ifdef DAUN
+#define SUN_N SUN_LEAF
+#else
+#define SUN_N SUN_TAPS
+#endif
+float sunSoft(sampler2DShadow m,mat4 M,vec3 P,vec3 N,int taps){vec3 X=vec3(M[0].x,M[1].x,M[2].x),Y=vec3(M[0].y,M[1].y,M[2].y),Z=vec3(M[0].z,M[1].z,M[2].z);float ux=length(X),uy=length(Y),uz=length(Z);
    vec3 n=vec3(dot(N,X)/ux,dot(N,Y)/uy,dot(N,Z)/uz);float tx=1./(ux*float(textureSize(m,0).x));if(n.z>0.){N=-N;n=-n;}vec2 g=-n.xy/min(n.z,-.12);g*=min(1.,2.2/max(length(g),1e-3));
    vec3 c=(M*vec4(P+N*(tx*.9+.008),1.)).xyz;if(c.x<=0.||c.x>=1.||c.y<=0.||c.y>=1.||c.z>=1.)return 1.;float b=(.010+tx*.8)*uz,ph=interleavedGradientNoise(gl_FragCoord.xy)*PI2,fr=0.;vec2 U_=vec2(ux,uy);
+   /* daun dan rumput: penumbra tetap, tanpa mencari penghalang */
+   #ifdef DAUN
+   fr=2.6;
+   #else
    if(tx>.07)fr=2.4;else for(int k=0;k<4;k++){vec2 o=vogelDiskSample(k,4,ph)*.45;fr+=texture(m,vec3(c.xy+o*U_,c.z+dot(o,g)*uz-b-1.6*uz));}
-   float r=mix(max(.040,tx*1.35),.30,1.-fr*.25),s=0.;for(int k=0;k<taps;k++){vec2 o=vogelDiskSample((k*3)%taps,taps,ph)*r;s+=texture(m,vec3(c.xy+o*U_,c.z+dot(o,g)*uz-b));/* terang atau teduh penuh: cukup enam sampel */if(k==5&&(s<.01||s>5.99))return s/6.;}return s/float(taps);}
+   #endif
+   float r=mix(max(.040,tx*1.35),.30,1.-fr*.25),s=0.;for(int k=0;k<taps;k++){vec2 o=vogelDiskSample((k*7)%taps,taps,ph)*r;s+=texture(m,vec3(c.xy+o*U_,c.z+dot(o,g)*uz-b));/* terang atau teduh penuh: cukup enam sampel */if(k==5&&(s<.01||s>5.99))return s/6.;}return s/float(taps);}
   float getSunShadow(`);c.shadowmap_pars_fragment=s}
 {const c=T.ShaderChunk;let s=c.lights_fragment_begin;const a='getSunLightInfo( sunLight, directLight );';if(!s.includes(a))console.warn('chunk sun');
  s=s.replace(a,a+'\n#ifdef WORLD_LIT\ndirectLight.color*=worldSun(vWPos);\n#endif\n');
  const i=s.indexOf('getSunShadow('),j=s.indexOf('RE_Direct( directLight',i);s=s.slice(0,j)+'\n#ifdef WORLD_LIT\ngSunCol=directLight.color;\n#endif\n'+s.slice(j);c.lights_fragment_begin=s;
- c.lights_fragment_maps+='\n#ifdef WORLD_LIT\n{float ao=worldAmb(vWPos);irradiance*=ao;radiance*=ao;}\n#endif\n'}
+ c.lights_fragment_maps+='\n#ifdef WORLD_LIT\n{float ao=worldAmb(vWPos);/* cahaya pantul dari tanah mengisi sisi bawah dan belakang benda */irradiance+=uSunCol*max(uSun.y,0.)*vec3(.17,.145,.105)*(.5-.5*dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz));irradiance*=ao;radiance*=ao;}\n#endif\n'}
 const NODOUBLE=T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;','');
-export function patch(mat,o={}){mat.defines={...(mat.defines||{}),WORLD_LIT:''};
+export function patch(mat,o={}){mat.defines={...(mat.defines||{}),WORLD_LIT:''};if(o.daun)mat.defines.DAUN='';
  mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U,o.uniforms||{});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\n'+COMMON+(o.vpars||''))
    .replace('#include <beginnormal_vertex>',(o.vpre||'')+'\n#include <beginnormal_vertex>\n'+(o.vnormal||''))
@@ -52,6 +63,12 @@ export function patch(mat,o={}){mat.defines={...(mat.defines||{}),WORLD_LIT:''};
   // permukaan basah: lebih gelap dan mengilap, terutama yang menghadap ke atas
   if(!o.frag?.roughnessmap_fragment&&!o.dry)f=f.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\n{float w_=uWet;if(roofIn(vWPos.xz,-.2)&&vWPos.y<uRoof.y+.1)w_*=.12;diffuseColor.rgb*=1.-.30*w_;roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.30),w_*.8);}`);
   for(const k in (o.frag||{}))f=f.replace(`#include <${k}>`,o.frag[k]);
+  // peta kekasaran prosedural: dari terang-gelap tekstur dan noise
+  if(!o.dry&&!o.frag?.roughnessmap_fragment)f=f.replace('#include <lights_physical_fragment>','{float l_=dot(diffuseColor.rgb,vec3(.3,.6,.1));roughnessFactor=clamp(roughnessFactor*mix(1.,mix(1.12,.80,smoothstep(.02,.45,l_))*(.90+.2*textureLod(tNoise,vWPos.xz*.9+vWPos.y*.7,0.).g),uFx.w),.05,1.);}\n#include <lights_physical_fragment>');
+  // cahaya tepi Fresnel, dan cahaya yang menembus kulit
+  if(o.rim)f=f.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   {float f_=pow(1.-saturate(dot(normal,geometryViewDir)),3.5),b_=saturate(dot(geometryViewDir,-sunLights[0].direction)*.5+.5);reflectedLight.directDiffuse+=(gSunCol*(.10+.42*b_)*.32+irradiance*.10)*f_*uFx.y*(${o.rim.toFixed(2)})*(diffuseColor.rgb*.7+.12);
+   ${o.sss?'float n_=dot(normal,sunLights[0].direction),w_=saturate((n_+.45)/1.45)-saturate(n_);reflectedLight.directDiffuse+=diffuseColor.rgb*sunLights[0].color*vec3(.40,.11,.05)*w_*'+o.sss.toFixed(2)+'*uFx.y;':''}}`);
   if(o.trans)f=f.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    {float b=saturate(dot(geometryViewDir,-sunLights[0].direction));reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*(${o.trans.toFixed(2)})*(.22+1.5*b*b*b)*vec3(1.0,1.05,.62);}`);
   s.fragmentShader=f;if(o.debug)console.log(f)};
@@ -95,7 +112,7 @@ export function sunTransmittance(y){const s=Math.max(-.12,y),z=Math.acos(clamp(s
 const SKYUV=`vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5,sqrt(clamp(asin(clamp(d.y,-1.,1.))/1.5707963,0.,1.)));}`;
 export const Q={level:'high'};
 export class Gfx{
- constructor(canvas,quality){this.q=quality;T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replaceAll('SUN_TAPS',{low:'8',medium:'10',high:'14',ultra:'22'}[quality.level]||'12');const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:false});
+ constructor(canvas,quality){this.q=quality;T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replaceAll('SUN_TAPS',{low:'6',medium:'8',high:'12',ultra:'20'}[quality.level]||'12').replaceAll('SUN_LEAF',{low:'3',medium:'4',high:'4',ultra:'10'}[quality.level]||'4');const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:false});
   r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.autoClear=true;r.info.autoReset=false;
   this.scene=new T.Scene();this.scene.environmentIntensity=.92;this.cam=new T.PerspectiveCamera(58,1,.2,30000);this.exposure=1;this.sea=1;this.fog=1;this.scale=1;
   this.sunShadowRT=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false,type:T.HalfFloatType});this.sunNew=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false});this.mFade=FS('uniform sampler2D tC;uniform float k;void main(){gl_FragColor=vec4(textureLod(tC,vUv,0.).rgb,k);}',{tC:{value:this.sunNew.texture},k:{value:1}},{blending:T.NormalBlending,transparent:true});U.tSun.value=this.sunShadowRT.texture;
@@ -125,19 +142,19 @@ export class Gfx{
   this.envScene=new T.Scene();this.envScene.add(this.skyDome);this.pm=new T.PMREMGenerator(r);
   this.buildPost();this.resize()}
  buildPost(){const u=this.pu={tC:{value:null},tD:{value:null},tAO:{value:null},tV:{value:null},tB:{value:null},iP:{value:new T.Matrix4()},iV:{value:new T.Matrix4()},P:{value:new T.Matrix4()},res:{value:new T.Vector2()},uNF:{value:new T.Vector2(.2,30000)},
-   uCloud:{value:new T.Vector4()},uFog:{value:new T.Vector4()},uShM:{value:[new T.Matrix4(),new T.Matrix4()]},uShC:{value:[new T.Vector4(),new T.Vector4()]},tShadow:{value:null},uExp:{value:1},uBloom:{value:.038},uMoon:{value:new T.Vector3()},uFade:{value:0},uFrame:{value:0},uSat:{value:1.0},uLamp:{value:new T.Vector4()},uDead:{value:0},tL:{value:null},uWB:{value:new T.Vector3(1,1,1)},uGS:{value:new T.Vector3()},uGH:{value:new T.Vector3(1,1,1)},uGC:{value:1.3},tPrev:{value:null},uSkyMix:this.skyMix,uPV:{value:new T.Matrix4()},uDof:{value:new T.Vector4(24,900,0,.01)},uMb:{value:new T.Vector4(0,.022,0,1)},uPl:{value:new T.Vector3()},uPd:{value:new T.Vector3()},uFlare:{value:new T.Vector4()}};
+   uCloud:{value:new T.Vector4()},uFog:{value:new T.Vector4()},uShM:{value:[new T.Matrix4(),new T.Matrix4()]},uShC:{value:[new T.Vector4(),new T.Vector4()]},tShadow:{value:null},uExp:{value:1},uBloom:{value:.038},uMoon:{value:new T.Vector3()},uFade:{value:0},uFrame:{value:0},uSat:{value:1.0},uLamp:{value:new T.Vector4()},uDead:{value:0},tL:{value:null},uWB:{value:new T.Vector3(1,1,1)},uGS:{value:new T.Vector3()},uGH:{value:new T.Vector3(1,1,1)},uGC:{value:1.3},tPrev:{value:null},uSkyMix:this.skyMix,uDof:{value:new T.Vector4(24,900,0,.01)},uDofS:{value:1},uFlare:{value:new T.Vector4()}};
   const all={...U,...u};
   const DEP=/*glsl*/`uniform sampler2D tC,tD,tAO,tV,tB,tSky,tAmb,tPrev;uniform mat4 iP,iV,P;uniform vec2 res,uNF;uniform vec4 uCloud,uFog,uLamp;uniform float uExp,uBloom,uFade,uFrame,uSat,uDead,uSkyMix;uniform vec3 uMoon;
    vec3 vpos(vec2 uv,float d){vec4 p=iP*vec4(vec3(uv,d)*2.-1.,1.);return p.xyz/p.w;}float dz_(vec2 u){return textureLod(tD,u+.25/res,0.).r;}float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`+SKYUV;
-  this.mAO=FS(DEP+/*glsl*/`uniform vec3 uSun;void main(){float d=dz_(vUv);if(d>=.99999){gl_FragColor=vec4(1.);return;}vec3 p=vpos(vUv,d);vec2 e=1./res;
+  this.mAO=FS(DEP+/*glsl*/`uniform vec3 uSun;uniform vec4 uFx;void main(){float d=dz_(vUv);if(d>=.99999){gl_FragColor=vec4(1.);return;}vec3 p=vpos(vUv,d);vec2 e=1./res;
     // bayangan kontak: telusur pendek ke arah matahari agar benda kecil menapak
     float cs=1.;if(p.z>-55.){vec3 L=transpose(mat3(iV))*uSun;float len=clamp(-p.z*.055,.14,1.3),j=ign(gl_FragCoord.xy);for(int i=0;i<8;i++){vec3 q=p+L*len*(float(i)+.35+j*.65)/8.;vec4 c=P*vec4(q,1.);vec2 u=c.xy/c.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)break;float df=vpos(u,min(dz_(u),.9999999)).z-q.z;if(df>.012-p.z*.0022&&df<len*.7+.05){cs=float(i)/9.;break;}}cs=mix(cs,1.,smoothstep(-35.,-55.,p.z));}
     vec3 r=vpos(vUv+vec2(e.x,0.),dz_(vUv+vec2(e.x,0.)))-p,l=p-vpos(vUv-vec2(e.x,0.),dz_(vUv-vec2(e.x,0.))),t=vpos(vUv+vec2(0.,e.y),dz_(vUv+vec2(0.,e.y)))-p,b=p-vpos(vUv-vec2(0.,e.y),dz_(vUv-vec2(0.,e.y)));
     vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));float R0=clamp(-p.z*.07,.45,5.),pr0=R0*P[1][1]*.5/-p.z*1.;float a=0.,a2=0.,ph=0.;{vec2 q=mod(floor(gl_FragCoord.xy),4.);ph=mod(q.x*5.+q.y*2.+mod(q.x*q.y,2.)*7.,16.)/16.*6.283;}
     for(int i=0;i<14;i++){bool nr_=i>=9;float R=nr_?R0*.22:R0,pr=nr_?max(pr0*.22,3.):pr0;float f=nr_?(float(i-9)+.5)/5.:(float(i)+.5)/9.,an=float(i)*2.39996+ph;vec2 o=vec2(cos(an),sin(an))*sqrt(f)*pr*vec2(res.y/res.x,1.);vec2 q=vUv+o;vec3 s=vpos(q,dz_(q))-p;float L=dot(s,s);float o_=max(0.,dot(s,n)-.02*R+p.z*.0004)/(L+(nr_?.004:.02))*smoothstep(R*R*2.,0.,L);if(nr_)a2+=o_*R;else a+=o_*R;}
-    gl_FragColor=vec4(clamp(1.-a*.44,0.,1.)*clamp(1.-a2*.31*smoothstep(-45.,-20.,p.z),.35,1.),cs,1.,1.);}`,all);
+    gl_FragColor=vec4(clamp(1.-a*.44*uFx.x,0.,1.)*clamp(1.-a2*.31*uFx.x*smoothstep(-45.,-20.,p.z),.35,1.),cs,1.,1.);}`,all);
   this.mBlur=FS(DEP+`void main(){float d=dz_(vUv),z=vpos(vUv,d).z,w=0.;vec2 s=vec2(0.);for(int j=-2;j<2;j++)for(int i=-2;i<2;i++){vec2 q=vUv+vec2(i,j)*2./res;float zz=vpos(q,dz_(q)).z,k=exp(-abs(zz-z)/(.12-z*.035));s+=textureLod(tAO,q,0.).rg*k;w+=k;}gl_FragColor=vec4(s/max(w,1e-4),1.,1.);}`,all);
-  this.mVol=FS('#define VOLSTEPS '+this.q.vol+'\n'+COMMON+DEP+/*glsl*/`uniform sampler3D t3D;uniform sampler2DShadow tShadow;uniform mat4 uShM[2];uniform vec4 uShC[2];
+  this.mVol=FS('#define VOLSTEPS '+this.q.vol+'\n#define FOGS '+({low:7,medium:9,high:12,ultra:18}[this.q.level]||12)+'\n'+COMMON+DEP+/*glsl*/`uniform sampler3D t3D;uniform sampler2DShadow tShadow;uniform mat4 uShM[2];uniform vec4 uShC[2];
    float shd(vec3 p,float z){int c=z<uShC[0].y?0:1;if(z>uShC[1].y)return 1.;vec4 q=uShM[c]*vec4(p,1.);q.xyz/=q.w;return texture(tShadow,vec3(q.xy,q.z-.0006));}
    float hg(float m,float g){return .0796*(1.-g*g)/pow(1.+g*g-2.*g*m,1.5);}
    // samudra awan: uCloud = dasar, puncak, kerapatan, waktu
@@ -147,8 +164,8 @@ export class Gfx{
     float mu=dot(rd,uSun),j=ign(gl_FragCoord.xy+5.588*mod(uFrame,8.));vec3 S=vec3(0.);float T_=1.;
     vec3 amb=textureLod(tAmb,vec2(skyUV(rd).x,.55),0.).rgb;vec3 up=textureLod(tAmb,vec2(.3,.95),0.).rgb;vec3 fogC=textureLod(tAmb,vec2(skyUV(rd).x,clamp(skyUV(rd).y,.16,.5)),0.).rgb;
     // kabut dekat + berkas cahaya
-    float nd=min(dist,90.),st=nd/14.;float ph=hg(mu,.72)*.75+.05;
-    for(int i=0;i<14;i++){float t=st*(float(i)+j);vec3 p=ro+rd*t;float de=uFog.x*exp(-max(0.,p.y-uFog.y)*uFog.z)*(.55+.9*textureLod(t3D,p*.011+vec3(uTime*.012,0.,uTime*.006),0.).r);
+    float nd=min(dist,90.),st=nd/float(FOGS);float ph=hg(mu,.72)*.75+.05;
+    for(int i=0;i<FOGS;i++){float t=st*(float(i)+j);vec3 p=ro+rd*t;float de=uFog.x*exp(-max(0.,p.y-uFog.y)*uFog.z)*(.55+.9*textureLod(t3D,p*.011+vec3(uTime*.012,0.,uTime*.006),0.).r);
      float fr=textureLod(tMask,nuv(p.xz),0.).g*nearW(p.xz);de*=1.+fr*1.6;float s=shd(p,t*zc)*terSun(p);
      vec3 li=uSunCol*s*ph*1.7+amb*.42*mix(1.,.55,fr);vec3 lp=p-uLamp.xyz;li+=uLamp.w*vec3(1.,.86,.62)*.06/(1.+dot(lp,lp)*.5);
      float a=exp(-de*st);S+=T_*(1.-a)*li;T_*=a;}
@@ -187,36 +204,34 @@ export class Gfx{
     if(!sk){vec2 ao=textureLod(tAO,vUv,0.).rg;fg*=pow(vec3(ao.r),vec3(.95,1.,1.04))*mix(mix(vec3(.50,.54,.62),vec3(1.),uNight*.6),vec3(1.),ao.g);}if(!sk&&uPud>.02&&vp.z>-48.)fg=puddle(fg,vp,rd);c.rgb=cv<.985?fg+c.rgb*(1.-cv):fg;
     float z=vp.z;vec4 v=vec4(0.);float w=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=vUv+vec2(i,j)*2./res;float zz=vpos(q,min(dz_(q),.9999999)).z;float k=exp(-abs(zz-z)/(1.+abs(z)*.06))*(i==0&&j==0?2.:1.)+1e-4;v+=textureLod(tV,q,0.)*k;w+=k;}v/=w;
     c.rgb=c.rgb*v.a+v.rgb;gl_FragColor=vec4(min(max(c.rgb,0.),vec3(200.)),1.);}`,all);
-  // lensa: kedalaman bidang (bokeh) dan blur gerak kamera dalam satu lintasan
-  this.mLens=FS('#define TAPS '+({low:8,medium:12,high:18,ultra:28}[this.q.level]||14)+'\n'+DEP+/*glsl*/`uniform mat4 uPV;uniform vec4 uDof,uMb;uniform vec3 uPl,uPd;
-   float coc(float z,bool sky){float f=clamp(log(max(z,1.)/uDof.x)/log(uDof.y/uDof.x),0.,1.);f=f*f*(3.-2.*f);if(sky)f*=uMb.w;float n=clamp((uDof.w-z)/uDof.w,0.,1.);return max(f,n*1.3)*uDof.z;}
-   void main(){vec4 c0=textureLod(tC,vUv,0.);float d=dz_(vUv);bool sk=d>=.999999;vec3 vp=vpos(vUv,min(d,.9999999));float z=-vp.z,R=coc(z,sk);vec2 v=vec2(0.);
-    if(uMb.x>0.){vec3 w=(iV*vec4(sk?vp/z*4000.:vp,1.)).xyz;vec2 q=w.xz-uPl.xz;float hy=w.y-uPl.y;if(dot(q,q)<.72&&hy>.07&&hy<2.3)w-=uPd;vec4 p=uPV*vec4(w,1.);if(p.w>.05){v=(vUv-(p.xy/p.w*.5+.5))*uMb.x;float l=length(v*vec2(res.x/res.y,1.));v*=min(1.,uMb.y/max(l,1e-6));}}
-    vec2 vp_=v*res;float L=length(vp_);if(R<.6&&L<.8){gl_FragColor=c0;return;}
-    float j=ign(gl_FragCoord.xy),ph=j*6.2831853;vec3 s=min(c0.rgb,vec3(24.));float W=1.;
-    for(int i=0;i<TAPS;i++){float f=(float(i)+.5)/float(TAPS),a=float(i)*2.39996+ph,rr=sqrt(f)*R;vec2 o=vec2(cos(a),sin(a))*rr/res+v*(fract(float(i)*.618034+j)-.5);vec2 u=clamp(vUv+o,vec2(.0005),vec2(.9995));float dd=dz_(u),zz=-vpos(u,min(dd,.9999999)).z,Rc=coc(zz,dd>=.999999);
-     /* benda tajam di depan tidak merembes ke latar yang kabur */float k=zz>z*.93-.12?1.:smoothstep(rr*.6-.5,rr*.6+1.,Rc)*step(L,3.+Rc);vec3 c=min(textureLod(tC,u,0.).rgb,vec3(24.));k*=1.+min(dot(c,vec3(.3,.6,.1))*.12,1.);s+=c*k;W+=k;}
+  // lensa: kedalaman bidang (bokeh)
+  this.mLens=FS('#define TAPS '+({low:6,medium:9,high:12,ultra:22}[this.q.level]||12)+'\n'+DEP+/*glsl*/`uniform vec4 uDof;uniform float uDofS;
+   float coc(float z,bool sky){float f=clamp(log(max(z,1.)/uDof.x)/log(uDof.y/uDof.x),0.,1.);f=f*f*(3.-2.*f);if(sky)f*=uDofS;float n=clamp((uDof.w-z)/uDof.w,0.,1.);return max(f,n*1.3)*uDof.z;}
+   void main(){vec4 c0=textureLod(tC,vUv,0.);float d=dz_(vUv);float z=-vpos(vUv,min(d,.9999999)).z,R=coc(z,d>=.999999);if(R<.6){gl_FragColor=c0;return;}
+    float ph=ign(gl_FragCoord.xy)*6.2831853;vec3 s=min(c0.rgb,vec3(24.));float W=1.;
+    for(int i=0;i<TAPS;i++){float a=float(i)*2.39996+ph,rr=sqrt((float(i)+.5)/float(TAPS))*R;vec2 u=clamp(vUv+vec2(cos(a),sin(a))*rr/res,vec2(.0005),vec2(.9995));float dd=dz_(u),zz=-vpos(u,min(dd,.9999999)).z;
+     /* benda tajam di depan tidak merembes ke latar yang kabur */float k=zz>z*.93-.12?1.:smoothstep(rr*.6-.5,rr*.6+1.,coc(zz,dd>=.999999));vec3 c=min(textureLod(tC,u,0.).rgb,vec3(24.));k*=1.+min(dot(c,vec3(.3,.6,.1))*.12,1.);s+=c*k;W+=k;}
     gl_FragColor=vec4(s/W,1.);}`,all);
   this.mDown=FS(`uniform sampler2D tC;uniform vec2 px;uniform float first;void main(){vec3 s=vec3(0.);float w=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec3 c=min(texture2D(tC,vUv+vec2(i,j)*px*1.4).rgb,vec3(60.));float k=(2.-abs(float(i)))*(2.-abs(float(j)));if(first>.5)k/=1.+max(c.r,max(c.g,c.b))*.5;s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{tC:{value:null},px:{value:new T.Vector2()},first:{value:0}});
   this.mUp=FS(`uniform sampler2D tC;uniform vec2 px;void main(){vec3 s=vec3(0.);for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)s+=texture2D(tC,vUv+vec2(i,j)*px).rgb*(2.-abs(float(i)))*(2.-abs(float(j)));gl_FragColor=vec4(s/16.*.82,1.);}`,{tC:{value:null},px:{value:new T.Vector2()}},{blending:T.AdditiveBlending,transparent:true});
   this.mTone=FS(DEP+/*glsl*/`
-   vec3 agx(vec3 c){const mat3 A=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);c=A*c;c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);vec3 x2=c*c,x4=x2*x2;return 15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;}
+   // ACES filmic (pendekatan RRT+ODT Stephen Hill)
+   vec3 aces(vec3 c){const mat3 I=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),O=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=I*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);c=clamp(O*c,0.,1.);return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
    uniform sampler2D tL;uniform vec3 uWB,uGS,uGH;uniform float uGC;
-   vec3 agxE(vec3 c){const mat3 A=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);return A*c;}
    uniform vec4 uFlare;
    vec3 fl(vec2 u){u=clamp(u,0.,1.);return max(textureLod(tL,u,0.).rgb-1.6/uExp,0.)*smoothstep(.5,.25,max(abs(u.x-.5),abs(u.y-.5)));}
    void main(){vec3 c=textureLod(tC,vUv,0.).rgb,b=textureLod(tB,vUv,0.).rgb;const vec3 LW=vec3(.2126,.7152,.0722);
     if(uFlare.x>0.){vec2 e=(vUv-.5)*dot(vUv-.5,vUv-.5)*.0042*uFlare.x;c.r=textureLod(tC,vUv+e,0.).r;c.b=textureLod(tC,vUv-e,0.).b;}
     c=mix(c,b,uBloom);
-    if(uFlare.y>0.){vec3 s=vec3(0.);for(int i=-6;i<=6;i++){float x=(float(i)+(ign(gl_FragCoord.xy)-.5))*.055;s+=fl(vUv+vec2(x,0.))*exp(-abs(x)*7.);}vec2 g=.5-vUv;s=s*vec3(.55,.75,1.25)*.010;s+=(fl(.5+g*.55)*vec3(1.1,.6,.25)+fl(.5+g*1.5)*vec3(.3,.7,.6)+fl(.5-g*.35)*vec3(.5,.45,1.))*.012;c+=min(s,vec3(.55/uExp))*uFlare.y;}
+    if(uFlare.y>0.){vec3 s=vec3(0.);for(int i=-3;i<=3;i++){float x=(float(i)+(ign(gl_FragCoord.xy)-.5))*.10;s+=fl(vUv+vec2(x,0.))*exp(-abs(x)*7.);}vec2 g=.5-vUv;s=s*vec3(.55,.75,1.25)*.017;s+=(fl(.5+g*.55)*vec3(1.1,.6,.25)+fl(.5+g*1.5)*vec3(.3,.7,.6)+fl(.5-g*.35)*vec3(.5,.45,1.))*.012;c+=min(s,vec3(.55/uExp))*uFlare.y;}
     // halasi: cahaya kuat merembes hangat seperti di film
     c=(c+max(b*.25-1.4/uExp,0.)*vec3(.075,.026,.008))*uExp*uWB;
     // bayangan & highlight: eksposur lokal, langit ditahan dan area gelap diangkat tanpa meratakan kontras
-    float la=log2(max(dot(textureLod(tL,vUv,0.).rgb*.42,LW)*uExp,1e-4)/.16),lo=log2(max(dot(c,LW),1e-4)/.16),ev=mix(la,lo,.45);c*=exp2(clamp(-ev*(ev>0.?.23:.13),-1.3,.42));
+    float la=log2(max(dot(textureLod(tL,vUv,0.).rgb*.42,LW)*uExp,1e-4)/.16),lo=log2(max(dot(c,LW),1e-4)/.16),ev=mix(la,lo,.45);c*=exp2(clamp(-ev*(ev>0.?.25:.24),-1.3,.85));
     vec2 q=vUv-.5;float vg=dot(q*vec2(1.,.9),q*vec2(1.,.9));c*=1.-smoothstep(.06,.52,vg)*.62;
-    c=clamp(agxE(max(agx(c),0.)),0.,1.);
+    c+=.0045*vec3(.8,.95,1.25)*exp(-dot(c,LW)*9.);/* isi bayangan: gelap tapi tidak hitam mati */c=aces(c*1.22);
     // kurva S: kaki dan bahu halus di sekitar nada tengah
-    vec3 lw=.40*pow(c/.40,vec3(uGC)),hi=1.-.60*pow(max((1.-c)/.60,0.),vec3(uGC));c=mix(lw,hi,step(.40,c));
+    float gc=1.+(uGC-1.)*.10;/* ACES sudah punya kontras sendiri */vec3 lw=.40*pow(c/.40,vec3(gc)),hi=1.-.60*pow(max((1.-c)/.60,0.),vec3(gc));c=mix(lw,hi,step(.40,c));
     float l=dot(c,LW),sa=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
     // vibrance; hijau digeser ke zaitun supaya jaket dan cahaya hangat menonjol
     c=l+(c-l)*(1.+.20*(1.-smoothstep(.08,.5,sa))-.10*smoothstep(.45,.9,sa))*uSat;float gd=clamp((c.g-c.b)*3.,0.,1.)*smoothstep(1.16,1.0,c.r/(c.g+.001));c=mix(c,l*vec3(1.045,.995,.62),gd*.62);
@@ -229,7 +244,7 @@ export class Gfx{
     else{vec3 a=(textureLod(tC,vUv+vec2(0.,px.y),0.).rgb+textureLod(tC,vUv-vec2(0.,px.y),0.).rgb+textureLod(tC,vUv+vec2(px.x,0.),0.).rgb+textureLod(tC,vUv-vec2(px.x,0.),0.).rgb)*.25;c+=clamp((c-a)*.55,-.09,.09);}
     float g=fract(sin(dot(gl_FragCoord.xy+mod(uFrame,61.)*7.1,vec2(12.9898,78.233)))*43758.5453)-.5;c+=g*.018;gl_FragColor=vec4(c,1.);}`,{tC:{value:null},px:{value:new T.Vector2()},uFrame:u.uFrame});
  }
- resize(){const w=view.w,h=view.h,dpr=Math.min(devicePixelRatio||1,this.q.dpr)*this.scale;this.r.setPixelRatio(1);const W=Math.max(320,Math.round(w*dpr)),H=Math.max(240,Math.round(h*dpr));if(this.W==W&&this.H==H)return;this.W=W;this.H=H;this.r.setSize(W,H,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();
+ resize(){const w=view.w,h=view.h,dpr=Math.min(devicePixelRatio||1,this.q.dpr,Math.sqrt(this.q.px/(w*h)))*this.scale;this.r.setPixelRatio(1);const W=Math.max(320,Math.round(w*dpr)),H=Math.max(240,Math.round(h*dpr));if(this.W==W&&this.H==H)return;this.W=W;this.H=H;this.r.setSize(W,H,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();
   for(const k of ['rs','ra','rb','rv','rc','rl','rd'])this[k]?.dispose();this.bl?.forEach(b=>b.dispose());
   const dt=new T.DepthTexture(W,H,T.FloatType);this.rs=RT(W,H,{depthBuffer:true,depthTexture:dt,samples:this.q.msaa});const hw=W>>1,hh=H>>1;this.ra=new T.WebGLRenderTarget(hw,hh,{depthBuffer:false});this.rb=this.ra.clone();this.rv=RT(hw,hh);this.rc=RT(W,H);this.rd=RT(W,H);this.rl=new T.WebGLRenderTarget(W,H,{depthBuffer:false});
   this.bl=[];for(let i=1;i<=6;i++)this.bl.push(RT(Math.max(2,W>>i),Math.max(2,H>>i)));this.pu.res.value.set(W,H)}
@@ -244,8 +259,14 @@ fadeSun(){if(!(this.sunN>0))return;const r=this.r,ac=r.autoClear;this.sunN=this.
   r.setRenderTarget(null)}
  updateEnv(){if(!this.envDirty)return;this.envDirty=false;const old=this.env;this.env=this.pm.fromScene(this.envScene,0,.1,100,{size:128});this.scene.environment=this.env.texture;old?.dispose()}
  // fx: off, soft, cine; foc = jarak kamera ke pendaki, foto = bokeh kuat
-lens(dt,foc,pos,foto,cut){const u=this.pu,f=this.fx=this.fx||'cine',k=f=='off'?0:f=='soft'?.55:1,H=this.H,D=u.uDof.value,M=u.uMb.value;if(foto)D.set(foc*1.25+.8,foc*9+30,k*H*.0085,foc*.5);else D.set(26,1100,k*H*.0042,Math.max(.4,Math.min(1.1,foc*.38)));
- this._pl||=pos.clone();u.uPd.value.copy(pos).sub(this._pl);const jump=u.uPd.value.length()>3||cut;this._pl.copy(pos);u.uPl.value.copy(pos);M.x=jump||foto?0:k*.55*Math.min(1.4,.0167/Math.max(dt,.004));M.y=.020;M.w=1-.9*U.uNight.value;u.uFlare.value.set(k,k*(1-U.uNight.value*.6),0,0)}
+lens(foc,foto){const u=this.pu,f=this.fx=this.fx||'cine',k=f=='off'?0:f=='soft'?.55:1,H=this.H,D=u.uDof.value;if(foto)D.set(foc*1.25+.8,foc*9+30,k*H*.0085,foc*.5);else D.set(26,1100,k*H*.0042,Math.max(.4,Math.min(1.1,foc*.38)));u.uDofS.value=1-.9*U.uNight.value;u.uFlare.value.set(k,k*(1-U.uNight.value*.6),0,0)}
+// refleksi planar danau: pemandangan dicerminkan pada bidang air, resolusi kecil, tiap dua frame
+reflect(water,sun,veg,ter,props){for(const o of props.children)if(o.userData.far!=null)o.visible=!o.userData.far;if(!water||!this.q.refl)return;const m=water.material.uniforms,c=this.cam,Y=water.position.y,R=water.geometry.parameters.radius;const near=Math.hypot(c.position.x-water.position.x,c.position.z-water.position.z)<R+420&&c.position.y>Y+.05;
+ if(!near||!sun.shadow.map){m.uReflK.value=0;return}m.uReflK.value=1;if((this._rn=(this._rn||0)+1)%(this.q.level=='low'?3:2)&&this.rfl)return;const w=Math.max(64,Math.round(this.W*this.q.refl)),h=Math.max(64,Math.round(this.H*this.q.refl));if(!this.rfl||this.rfl.width!=w||this.rfl.height!=h){this.rfl?.dispose();this.rfl=RT(w,h,{depthBuffer:true});this.rcam||=new T.PerspectiveCamera();m.tRefl.value=this.rfl.texture}
+ const k=this.rcam;c.updateMatrixWorld();const p=new T.Vector3().setFromMatrixPosition(c.matrixWorld),f=new T.Vector3(0,0,-1).transformDirection(c.matrixWorld),u=new T.Vector3(0,1,0).transformDirection(c.matrixWorld);k.position.set(p.x,2*Y-p.y,p.z);k.up.set(u.x,-u.y,u.z);k.up.negate();k.lookAt(p.x+f.x,2*Y-(p.y+f.y),p.z+f.z);k.near=c.near;k.far=c.far;k.projectionMatrix.copy(c.projectionMatrix);k.updateMatrixWorld();k.matrixWorldInverse.copy(k.matrixWorld).invert();
+ m.uRM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+ /* bidang potong miring agar dasar danau tidak ikut */const pl=new T.Plane(new T.Vector3(0,1,0),-(Y-.15)).applyMatrix4(k.matrixWorldInverse),cp=new T.Vector4(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant),e=k.projectionMatrix.elements,q=new T.Vector4((Math.sign(cp.x)+e[8])/e[0],(Math.sign(cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]);cp.multiplyScalar(2/cp.dot(q));e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1;e[14]=cp.w;k.projectionMatrixInverse.copy(k.projectionMatrix).invert();
+ const r=this.r,hid=[water,...veg.grass,...veg.sets.flatMap(s=>s.im.flat())].filter(o=>o.visible);hid.forEach(o=>o.visible=false);const nu=sun.shadow.needsUpdate;sun.shadow.needsUpdate=false;r.setRenderTarget(this.rfl);r.setClearColor(0,0);r.render(this.scene,k);sun.shadow.needsUpdate=nu;hid.forEach(o=>o.visible=true)}
 render(sun){const r=this.r,c=this.cam,u=this.pu;r.info.reset();u.uFrame.value++;c.updateMatrixWorld();U.uCam.value.copy(c.position);
   /* kaskade jauh digambar ulang bergantian; kaskade dekat (pendaki dan kakinya) setiap frame */
   const ss=sun.shadow,sf=this._sf||={n:0,p:new T.Vector3(1e9,0,0),d:new T.Vector3(),v:new T.Vector3()};c.getWorldDirection(sf.v);const full=!ss.map||sf.n++>=2||sf.p.distanceTo(c.position)>.9||sf.v.dot(sf.d)<.9985;ss.partial=!full;if(full){sf.n=0;sf.p.copy(c.position);sf.d.copy(sf.v)}
@@ -254,7 +275,7 @@ render(sun){const r=this.r,c=this.cam,u=this.pu;r.info.reset();u.uFrame.value++;
   u.tC.value=this.rs.texture;u.tD.value=this.rs.depthTexture;u.iP.value.copy(c.projectionMatrixInverse);u.P.value.copy(c.projectionMatrix);u.iV.value.copy(c.matrixWorld);
   const sh=sun.shadow;if(sh.map){u.tShadow.value=sh.map.depthTexture||sh.map.texture;for(let i=0;i<2;i++){u.uShM.value[i].copy(sh._matrices[i]);u.uShC.value[i].copy(sh._cascadeData[i])}}
   pass(r,this.mAO,this.ra);u.tAO.value=this.ra.texture;pass(r,this.mBlur,this.rb);u.tAO.value=this.rb.texture;pass(r,this.mVol,this.rv);u.tV.value=this.rv.texture;pass(r,this.mComp,this.rc);
-  const pv=this._pv||=new T.Matrix4(),lens=(u.uDof.value.z>0||u.uMb.value.x>0)&&this.fx!='off';let hd=this.rc;if(lens){u.uPV.value.copy(pv);u.tC.value=this.rc.texture;pass(r,this.mLens,this.rd);hd=this.rd}pv.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
+  let hd=this.rc;if(u.uDof.value.z>.6){u.tC.value=this.rc.texture;pass(r,this.mLens,this.rd);hd=this.rd}
   let src=hd;for(let i=0;i<this.bl.length;i++){const m=this.mDown.uniforms;m.tC.value=src.texture;m.px.value.set(1/src.width,1/src.height);m.first.value=i==0?1:0;pass(r,this.mDown,this.bl[i]);src=this.bl[i]}
   r.autoClear=false;for(let i=this.bl.length-1;i>0;i--){const m=this.mUp.uniforms;m.tC.value=this.bl[i].texture;m.px.value.set(1/this.bl[i].width,1/this.bl[i].height);pass(r,this.mUp,this.bl[i-1])}r.autoClear=true;
   u.tC.value=hd.texture;u.tB.value=this.bl[0].texture;u.tL.value=this.bl[3].texture;pass(r,this.mTone,this.rl);const f=this.mFXAA.uniforms;f.tC.value=this.rl.texture;f.px.value.set(1/this.W,1/this.H);pass(r,this.mFXAA,null)}
