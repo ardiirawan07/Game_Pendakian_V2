@@ -87,6 +87,10 @@ export async function buildWorld(M,prog=()=>{}){
  W.h=(x,z)=>{const fx=(x+half)/CELL-.5,fz=(z+half)/CELL-.5,X=Math.floor(fx),Z=Math.floor(fz),u=fx-X,v=fz-Z;if(X<1||Z<1||X>=N-2||Z>=N-2)return M.macro(x,z);
   const w=t=>[(1-t)**3/6,(3*t**3-6*t*t+4)/6,(-3*t**3+3*t*t+3*t+1)/6,t**3/6],a=w(u),b=w(v);let s=0;for(let j=0;j<4;j++){const o=(Z+j-1)*N+X-1;s+=b[j]*(H[o]*a[0]+H[o+1]*a[1]+H[o+2]*a[2]+H[o+3]*a[3])}return s};
  W.normal=(x,z,o=[0,1,0],e=.8)=>{const a=(W.h(x-e,z)-W.h(x+e,z))/(2*e),b=(W.h(x,z-e)-W.h(x,z+e))/(2*e),l=1/Math.hypot(a,1,b);o[0]=a*l;o[1]=l;o[2]=b*l;return o};
+ // ratakan persegi F (cx,cz,c,s,hw,hd) pada ketinggian y dengan tepi landai; keep = denah yang sudah rata
+ W.flat=(F,y,keep=[])=>{const R=Math.hypot(F.hw,F.hd)+11,i0=Math.max(2,(F.cx-R+half)/CELL|0),i1=Math.min(N-3,(F.cx+R+half)/CELL|0),j0=Math.max(2,(F.cz-R+half)/CELL|0),j1=Math.min(N-3,(F.cz+R+half)/CELL|0),D=(f,x,z)=>{const dx=x-f.cx,dz=z-f.cz;return Math.hypot(Math.max(0,Math.abs(dx*f.c-dz*f.s)-f.hw),Math.max(0,Math.abs(dx*f.s+dz*f.c)-f.hd))};
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const q=j*N+i,x=(i+.5)*CELL-half,z=(j+.5)*CELL-half,d=D(F,x,z),dh=Math.abs(H[q]-y);let w=1-smooth(2.9,Math.min(10.5,5.6+dh*2),d);for(const k of keep)w*=smooth(2.9,5.5,D(k,x,z));H[q]+=(y-H[q])*w}
+  for(let j=j0-1;j<=j1+1;j++)for(let i=i0-1;i<=i1+1;i++){const q=j*N+i,gx=(H[q+1]-H[q-1])/(2*CELL),gz=(H[q+N]-H[q-N])/(2*CELL),l=1/Math.hypot(gx,1,gz);nrm[q*4]=(-gx*l*.5+.5)*255;nrm[q*4+1]=l*255;nrm[q*4+2]=(-gz*l*.5+.5)*255}};
  W.m=(x,z,c)=>{const i=clamp((x+half)/CELL|0,0,N-1),j=clamp((z+half)/CELL|0,0,N-1);return mask[(j*N+i)*4+c]/255};
  W.near=(x,z,hint)=>{let b=0,bd=1e9;const a=hint==null?0:Math.max(0,hint-60),e=hint==null?pts.length:Math.min(pts.length,hint+60);for(let i=a;i<e;i++){const d=(pts[i].x-x)**2+(pts[i].z-z)**2;if(d<bd){bd=d;b=i}}return{i:b,dist:Math.sqrt(bd)}};
  const y0=W.pos[0].y,y1=W.h(W.pos.at(-1).x,W.pos.at(-1).z);W.y0=y0;W.y1=y1;W.mdpl=y=>M.start+(y-y0)/(y1-y0)*(M.summit-M.start);

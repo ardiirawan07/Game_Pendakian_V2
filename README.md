@@ -37,6 +37,8 @@ dan game selalu tampil horizontal walau HP dipegang tegak.
 
 Menu Pengaturan: Rendah, Sedang, Tinggi (bawaan), Ultra. Resolusi render menyesuaikan otomatis bila FPS turun.
 
+Efek kamera (blur jarak jauh, blur gerak, kilau lensa) diatur di Pengaturan > Efek kamera: Mati, Halus, atau Sinematik. Pada kualitas Rendah bawaannya Mati.
+
 ## Aset pihak ketiga
 
 - Tekstur dan model hasil scan: Poly Haven, lisensi CC0.
