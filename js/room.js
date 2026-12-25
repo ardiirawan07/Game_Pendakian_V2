@@ -36,7 +36,7 @@ export class Room{
  taken(s){return !!(this.in&&this.crowd?.occupied(s.x,s.z))}
  push(p,dt){if(!this.in||!this.crowd.near)return;for(const q of this.crowd.near){if(q.d>14)break;if(q.f&(F.spot|F.lie|F.tumble))continue;const o=q.h.pos,dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz);if(d<.5&&Math.abs(p.y-o.y)<1.4){const k=(.5-d)*Math.min(1,dt*7),a=d>.01?0:1;p.x+=(a?1:dx/d)*k;p.z+=(a?0:dz/d)*k}}}
  frame(dt){if(!this.in)return;const g=this.g,S=g.S,me=g.me(),on=this.on;this.crowd.update(dt,on?this.net.now():0,g.gfx().cam,g.ground,g.night());
-  if(on){const r=S.rest,f=(r?.kind=='sit'?F.sit:0)|(r?.kind=='lie'?F.lie:0)|(r?.spot?F.spot:0)|(me.air>.4?F.air:0)|(me.brace>.4?F.brace:0)|(me.duck>.4?F.duck:0)|(S.down?F.tumble:0)|(me.wave>.4||me.waveT>.3?F.wave:0)|(me.drink>.4?F.drink:0)|(S.g?.lamp?F.lamp:0)|((me.bal||0)>.4?F.bal:0);this.net.state({x:me.pos.x,y:me.pos.y,z:me.pos.z,yaw:me.yaw,sp:me.spd,f,seat:me.seat||0,tilt:me.tilt||0});
+  if(on){const r=S.rest,f=(r?.kind=='sit'?F.sit:0)|(r?.kind=='lie'?F.lie:0)|(r?.spot?F.spot:0)|(me.air>.4?F.air:0)|(me.brace>.4?F.brace:0)|(me.duck>.4?F.duck:0)|(S.down?F.tumble:0)|(me.wave>.4||me.waveT>.3?F.wave:0)|(me.aksi?me.aksi.k<<11:0)|(S.g?.lamp?F.lamp:0)|((me.bal||0)>.4?F.bal:0);this.net.state({x:me.pos.x,y:me.pos.y,z:me.pos.z,yaw:me.yaw,sp:me.spd,f,seat:me.seat||0,tilt:me.tilt||0});
    const k=S.paused||S.photo?null:g.keys.has('KeyV')?0:g.keys.has('KeyB')?1:null;this.v.ptt=k}else this.v.ptt=null;
   // indeks jalur tiap orang untuk peta ketinggian, satu orang per frame
   const L=[...this.crowd.P.values()];if(L.length){const p=L[this.mt++%L.length];if(p.on&&p.init){const n=g.W().near(p.h.pos.x,p.h.pos.z,p.ti);p.ti=n.i;p.td=n.dist}}

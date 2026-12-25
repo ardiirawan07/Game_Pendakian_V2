@@ -30,7 +30,7 @@ untuk main sendiri. Room disimpan di memori: hilang saat server dimatikan atau 3
 WASD jalan, Shift lari, Spasi lompat, mouse memutar kamera, roda mouse zoom, E aksi, R duduk, T rebahan, Q minum,
 F makan, L senter, C merunduk dan tahan angin, P foto, G melambai, I ransel, M peta besar, N suara,
 Enter chat, V bicara dekat, B bicara lewat HT (di room),
-Esc jeda, X bongkar tenda (di pintunya). Semua info selalu tampil di layar. Di layar sentuh tersedia joystick dan tombol,
+Esc jeda, X bongkar tenda (di pintunya) atau buang sampah. Semua info selalu tampil di layar. Di layar sentuh tersedia joystick dan tombol,
 dan game selalu tampil horizontal walau HP dipegang tegak.
 
 ## Tenda, waktu, dan tenaga
@@ -43,6 +43,16 @@ dan game selalu tampil horizontal walau HP dipegang tegak.
   semua pendaki tidur.
 - **Tenaga** hanya pulih saat duduk, rebahan, atau tidur, sekitar 1,5 sampai 2,5 menit dari kosong sampai penuh.
 - **Setelah hujan** tanah, tumbuhan, dan genangan mengering bertahap selama 5 jam permainan.
+
+## Makan, minum, dan sampah
+
+- **Gerak** (`js/makan.js`): botol dibuka, diteguk, dan ditutup lagi; nasi bungkus dibuka lalu disuap; roti habis per
+  gigitan; teh dan gorengan di warung. Angka air dan kenyang naik per teguk atau suap. Kamera berputar ke depan selama
+  makan, dan lepas begitu kamera digeser atau pendaki berjalan. Teman satu room melihat gerak yang sama.
+- **Sampah**: setelah selesai, E untuk membawa atau X untuk membuang. Yang dibawa menambah nilai 20, yang ditinggal
+  mengurangi 60 dan tetap tergeletak sampai dipungut lagi. Kalau dibiarkan, sampah otomatis dibawa. Di tenda selalu dibawa.
+- **Mata air** (`js/air.js`): riak dihitung dengan persamaan gelombang, aliran mengikuti gravitasi dan terpotong saat
+  ditampung. Hanya botol kosong yang kamu bawa yang bisa diisi.
 
 ## Peta dan batas jalur
 
