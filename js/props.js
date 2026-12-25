@@ -60,7 +60,7 @@ export function buildProps(W,A,veg,gfx){mats(A);const G=new T.Group(),M=W.M,tr=W
  {const r=rng(M.seed+3),tm=[new T.MeshPhysicalMaterial({color:0x9fd0e0,roughness:.12,transparent:true,opacity:.65}),new T.MeshStandardMaterial({color:0xd8b01c,roughness:.35,metalness:.3}),new T.MeshStandardMaterial({color:0xc02a1c,roughness:.4})];for(let k=0;k<14;k++){const i=(.04+.9*(k+r()*.6)/14)*tr.length|0,s=side(i,(r()<.5?-1:1)*(1.2+r()*.8));const o=mesh(k%3==0?new T.LatheGeometry([[0,0],[.030,.004],[.034,.02],[.034,.05],[.031,.06],[.034,.07],[.034,.12],[.030,.145],[.014,.175],[.013,.18],[.016,.182],[.016,.2],[0,.2]].map(q=>new T.Vector2(q[0],q[1]-.1)),14):new T.PlaneGeometry(.17,.12,5,4),tm[k%3]);if(k%3){const p=o.geometry.attributes.position;for(let q=0;q<p.count;q++)p.setZ(q,noise(p.getX(q)*22+k,p.getY(q)*22)*.035);o.geometry.computeVertexNormals();o.material.side=T.DoubleSide}at(o,s[0],s[1],r()*6,.05);o.rotation.x=k%3?-Math.PI/2+.2:Math.PI/2;O.trash.push(o);O.inter.push({x:s[0],z:s[1],r:1.9,type:'trash',o})}}
  // pendaki lain di jalur
  for(let k=0;k<4;k++){const n=new Hiker(PAL[(k+1)%4],k%2==1);n.walk={i:(.12+k*.22)*tr.length,d:k%2?1:-1,v:1.05+k*.13,off:k%2?.55:-.55,said:0};G.add(n.root);O.npc.push(n)}
- W.block=(x,z)=>{for(const q of zones)if((q[0]-x)**2+(q[1]-z)**2<q[2]*q[2])return true;if(W.bridge&&Math.hypot(W.bridge.x-x,W.bridge.z-z)<6)return true;return false};
+ W.block=(x,z)=>{if(W.tenda)for(const q of W.tenda)if((q.x-x)**2+(q.z-z)**2<4.4)return true;for(const q of zones)if((q[0]-x)**2+(q[1]-z)**2<q[2]*q[2])return true;if(W.bridge&&Math.hypot(W.bridge.x-x,W.bridge.z-z)<6)return true;return false};
  for(const[o,dy]of put_)o.position.y=W.h(o.position.x,o.position.z)+dy;
  O.rockAt=rockSpots(W,O);makePuddles(W,O);
  O.solid=zones.filter(z=>z[2]==2.2);

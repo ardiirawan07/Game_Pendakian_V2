@@ -30,6 +30,7 @@ export class Sound{constructor(){this.on=true}
  cricket(){const p=Math.random()*1.4-.7;for(let i=0;i<3;i++)this.tone(4300,4260,.04,.008,'sine',i*.06,p)}
  noise(f,d,v,ty='lowpass',at=0){if(!this.c)return;const c=this.c,s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain(),n=c.currentTime+at;s.buffer=this.nb;fl.type=ty;fl.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(1e-4,n+d);s.connect(fl).connect(g).connect(this.out);s.start(n,Math.random()*2);s.stop(n+d)}
  step(k,run){const v=run?.34:.22;this.noise(k=='sand'?900:k=='wood'?420:650,k=='sand'?.2:.1,v*.8);this.noise(k=='grass'?2600:k=='wood'?700:1900,k=='sand'?.18:.07,v*(k=='rock'?.55:.32),'bandpass',.02);if(k=='wood')this.c&&this.tone(150,90,.1,.12)}
+ zip(d=.8){for(let i=0;i<d*26;i++)this.noise(2100+i*70+Math.random()*300,.035,.13,'bandpass',i/26)}didih(v){this.noise(700+Math.random()*500,.09,.05*v,'bandpass');Math.random()<.4&&this.c&&this.tone(240+Math.random()*160,420,.05,.012*v)}
  ui(){this.c&&(this.noise(1800,.05,.12,'bandpass'),this.tone(420,300,.06,.05,'triangle'))}drink(){for(let i=0;i<3;i++)this.c&&this.tone(260+i*30,170,.12,.08,'sine',i*.28)}eat(){for(let i=0;i<4;i++)this.noise(2300,.07,.13,'bandpass',i*.22)}thud(){this.noise(260,.25,.7)}
  win(){if(this.c)[392,523,659,784].forEach((f,i)=>{this.tone(f,f,1.4,.06,'triangle',i*.17);this.tone(f*2,f*2,.9,.02,'sine',i*.17)})}
 }

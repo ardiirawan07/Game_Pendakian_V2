@@ -5,9 +5,9 @@ import {SIZE,N,FN,FSIZE} from './world.js';
 export const U={uFx:{value:new T.Vector4(1,1,1,1)},tH:{value:null},tFH:{value:null},tN:{value:null},tMask:{value:null},tTrail:{value:null},tSun:{value:null},tNoise:{value:null},t3D:{value:null},
  uSun:{value:new T.Vector3(0,1,0)},uSunCol:{value:new T.Color()},uTime:{value:0},uWind:{value:new T.Vector3(1,.35,.5)},uCam:{value:new T.Vector3()},uCloudSh:{value:.55},uWet:{value:0},uPlayer:{value:new T.Vector3()},
  tSky:{value:null},tAmb:{value:null},uGrass:{value:new T.Color()},uDry:{value:.4},uDark:{value:0},uNight:{value:0},
- /* cuaca & benturan */uRain:{value:0},uPud:{value:0},uDrift:{value:new T.Vector2()},uRoof:{value:new T.Vector4()},uRoofS:{value:new T.Vector2()},uHit:{value:new T.Vector4(0,0,-99,0)},uStepW:{value:[0,1,2,3].map(()=>new T.Vector3(0,0,-99))}};
+ /* cuaca & benturan */uRain:{value:0},uPud:{value:0},uDrift:{value:new T.Vector2()},uRoof:{value:new T.Vector4()},uRoofS:{value:new T.Vector2()},uHit:{value:new T.Vector4(0,0,-99,0)},uStepW:{value:[0,1,2,3].map(()=>new T.Vector3(0,0,-99))},uTen:{value:[0,1,2,3].map(()=>new T.Vector3(0,0,-1))},uJit:{value:0}};
 export const COMMON=/*glsl*/`
-uniform sampler2D tH,tFH,tN,tMask,tTrail,tSun,tNoise;uniform vec3 uSun,uWind,uCam,uPlayer,uSunCol,uGrass;uniform vec4 uFx;uniform float uTime,uCloudSh,uWet,uDry,uDark,uNight,uRain,uPud;uniform vec2 uDrift,uRoofS;uniform vec4 uRoof,uHit;uniform vec3 uStepW[4];
+uniform sampler2D tH,tFH,tN,tMask,tTrail,tSun,tNoise;uniform vec3 uSun,uWind,uCam,uPlayer,uSunCol,uGrass;uniform vec4 uFx;uniform float uTime,uCloudSh,uWet,uDry,uDark,uNight,uRain,uPud;uniform vec2 uDrift,uRoofS;uniform vec4 uRoof,uHit;uniform vec3 uStepW[4];uniform vec3 uTen[4];
 const float WS=${SIZE.toFixed(1)},WN=${N.toFixed(1)},FS=${FSIZE.toFixed(1)};
 vec2 nuv(vec2 p){return p/WS+.5;}
 float cub(sampler2D t,vec2 uv,float n){vec2 c=uv*n-.5,f=fract(c);c-=f;vec2 f2=f*f,f3=f2*f;
@@ -35,9 +35,10 @@ vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yz
 #else
 #define SUN_N SUN_TAPS
 #endif
+uniform float uJit;
 float sunSoft(sampler2DShadow m,mat4 M,vec3 P,vec3 N,int taps){vec3 X=vec3(M[0].x,M[1].x,M[2].x),Y=vec3(M[0].y,M[1].y,M[2].y),Z=vec3(M[0].z,M[1].z,M[2].z);float ux=length(X),uy=length(Y),uz=length(Z);
    vec3 n=vec3(dot(N,X)/ux,dot(N,Y)/uy,dot(N,Z)/uz);float tx=1./(ux*float(textureSize(m,0).x));if(n.z>0.){N=-N;n=-n;}vec2 g=-n.xy/min(n.z,-.12);g*=min(1.,2.2/max(length(g),1e-3));
-   vec3 c=(M*vec4(P+N*(tx*.9+.008),1.)).xyz;if(c.x<=0.||c.x>=1.||c.y<=0.||c.y>=1.||c.z>=1.)return 1.;float b=(.010+tx*.8)*uz,ph=interleavedGradientNoise(gl_FragCoord.xy)*PI2,fr=0.;vec2 U_=vec2(ux,uy);
+   vec3 c=(M*vec4(P+N*(tx*.9+.008),1.)).xyz;if(c.x<=0.||c.x>=1.||c.y<=0.||c.y>=1.||c.z>=1.)return 1.;float b=(.010+tx*.8)*uz,ph=interleavedGradientNoise(gl_FragCoord.xy)*PI2+uJit,fr=0.;vec2 U_=vec2(ux,uy);
    /* daun dan rumput: penumbra tetap, tanpa mencari penghalang */
    #ifdef DAUN
    fr=2.6;
@@ -101,6 +102,9 @@ const QUAD=new T.PlaneGeometry(2,2),FV='varying vec2 vUv;void main(){vUv=uv;gl_P
 const qs=new T.Scene(),qc=new T.OrthographicCamera(-1,1,1,-1,0,1),qm=new T.Mesh(QUAD);qm.frustumCulled=false;qs.add(qm);
 export function pass(r,m,rt){qm.material=m;r.setRenderTarget(rt);r.render(qs,qc)}
 export const FS=(frag,u={},x={})=>new T.ShaderMaterial({vertexShader:FV,fragmentShader:'precision highp sampler3D;precision highp sampler2DShadow;varying vec2 vUv;\n'+frag,uniforms:u,depthTest:false,depthWrite:false,blending:T.NoBlending,...x});
+const FXD={value:null};
+// partikel digambar setelah penghalus; kedalaman dunia dibaca dari tekstur
+export function partikel(gfx,o){const m=o.material;if(!m.userData.fx){m.userData.fx=1;m.uniforms.tDz=FXD;m.depthTest=false;m.fragmentShader='uniform highp sampler2D tDz;\n'+m.fragmentShader.replace(/void main\(\)\s*\{/,'void main(){if(gl_FragCoord.z>texelFetch(tDz,ivec2(gl_FragCoord.xy),0).r)discard;')}gfx.fxs.add(o)}
 const RT=(w,h,o={})=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false,...o});
 
 // ---------- atmosfer ----------
@@ -123,7 +127,7 @@ export const Q={level:'high'};
 export class Gfx{
  constructor(canvas,quality){this.q=quality;T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replaceAll('SUN_TAPS',{low:'6',medium:'8',high:'12',ultra:'20'}[quality.level]||'12').replaceAll('SUN_LEAF',{low:'3',medium:'4',high:'4',ultra:'10'}[quality.level]||'4');const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:false});
   r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.autoClear=true;r.info.autoReset=false;
-  this.scene=new T.Scene();this.scene.environmentIntensity=.92;this.cam=new T.PerspectiveCamera(58,1,.2,30000);this.exposure=1;this.sea=1;this.fog=1;this.scale=1;
+  this.scene=new T.Scene();this.scene.environmentIntensity=.92;this.cam=new T.PerspectiveCamera(58,1,.2,30000);this.fxs=new T.Scene();this.exposure=1;this.sea=1;this.fog=1;this.scale=1;
   this.sunShadowRT=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false,type:T.HalfFloatType});this.sunNew=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false});this.mFade=FS('uniform sampler2D tC;uniform float k;void main(){gl_FragColor=vec4(textureLod(tC,vUv,0.).rgb,k);}',{tC:{value:this.sunNew.texture},k:{value:1}},{blending:T.NormalBlending,transparent:true});U.tSun.value=this.sunShadowRT.texture;
   const sw=quality.sky;this.skyA=RT(sw,sw/3|0,{wrapS:T.RepeatWrapping});this.skyB=RT(sw,sw/3|0,{wrapS:T.RepeatWrapping});this.amb=RT(64,24,{wrapS:T.RepeatWrapping});
   U.tSky.value=this.skyA.texture;U.tAmb.value=this.amb.texture;this.skyMix={value:1};this.tile=0;
@@ -213,6 +217,21 @@ export class Gfx{
     if(!sk){vec2 ao=textureLod(tAO,vUv,0.).rg;fg*=pow(vec3(ao.r),vec3(.95,1.,1.04))*mix(mix(vec3(.50,.54,.62),vec3(1.),uNight*.6),vec3(1.),ao.g);}if(!sk&&uPud>.02&&vp.z>-48.)fg=puddle(fg,vp,rd);c.rgb=cv<.985?fg+c.rgb*(1.-cv):fg;
     float z=vp.z;vec4 v=vec4(0.);float w=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=vUv+vec2(i,j)*2./res;float zz=vpos(q,min(dz_(q),.9999999)).z;float k=exp(-abs(zz-z)/(1.+abs(z)*.06))*(i==0&&j==0?2.:1.)+1e-4;v+=textureLod(tV,q,0.)*k;w+=k;}v/=w;
     c.rgb=c.rgb*v.a+v.rgb;gl_FragColor=vec4(min(max(c.rgb,0.),vec3(200.)),1.);}`,all);
+  // penghalus antar-frame: tiap frame digeser kurang dari satu piksel lalu digabung dengan frame sebelumnya,
+  // sehingga helai rumput dan daun yang lebih tipis dari satu piksel tidak berkedip
+  this.mTAA=FS(COMMON+DEP+/*glsl*/`uniform sampler2D tHis;uniform mat4 uRe,uP0;uniform vec3 uMv,uPl;uniform vec3 uJk;
+   vec3 en(vec3 c){c/=1.+max(c.r,max(c.g,c.b))*uExp;return vec3(dot(c,vec3(.25,.5,.25)),c.r-c.b,-.5*c.r+c.g-.5*c.b);}
+   vec3 de(vec3 y){float t=y.x-y.z*.5;vec3 c=vec3(t+y.y*.5,y.x+y.z*.5,t-y.y*.5);c=max(c,0.);return c/max(1.-max(c.r,max(c.g,c.b))*uExp,.004);}
+   vec3 his(vec2 uv){vec2 p=uv*res,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/res,a=(c-1.)/res,b=(c+2.)/res;
+    vec4 s=vec4(textureLod(tHis,m,0.).rgb,1.)*w.x*w.y+vec4(textureLod(tHis,vec2(m.x,a.y),0.).rgb,1.)*w.x*w0.y+vec4(textureLod(tHis,vec2(a.x,m.y),0.).rgb,1.)*w0.x*w.y+vec4(textureLod(tHis,vec2(b.x,m.y),0.).rgb,1.)*w3.x*w.y+vec4(textureLod(tHis,vec2(m.x,b.y),0.).rgb,1.)*w.x*w3.y;return max(s.rgb/s.a,0.);}
+   void main(){vec2 px=1./res;float d=dz_(vUv);vec2 o=vec2(0.);for(int k=0;k<4;k++){vec2 q=vec2(k<2?-1.:1.,(k&1)==0?-1.:1.)*px;float e=dz_(vUv+q);if(e<d){d=e;o=q;}}
+    vec3 vp=vpos(vUv+o,min(d,.9999999)),pv=vp;/* pendaki bergerak sendiri: ikuti gerak tubuhnya */if(-vp.z<14.){vec3 q=(iV*vec4(vp,1.)).xyz-uPl;if(dot(q.xz,q.xz)<.36&&q.y>.10&&q.y<2.2&&q.y+uPl.y>ht(q.xz+uPl.xz)+.09)pv-=uMv;}
+    vec4 a=uP0*vec4(vp,1.),b=uRe*vec4(pv,1.);vec2 mv=(a.xy/a.w-b.xy/b.w)*.5,h=vUv-mv;
+    vec3 m1=vec3(0.),m2=vec3(0.),cu=vec3(0.);float wt=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=vec2(i,j);vec3 c=en(textureLod(tC,vUv+q*px,0.).rgb);m1+=c;m2+=c*c;vec2 g=q+uJk.xy;float w=exp(-2.0*dot(g,g));cu+=c*w;wt+=w;}cu/=wt;
+    if(uJk.z>.5||b.w<=0.||h.x<0.||h.x>1.||h.y<0.||h.y>1.){gl_FragColor=vec4(de(cu),1.);return;}
+    m1/=9.;vec3 sd=sqrt(max(m2/9.-m1*m1,0.));float sp=length(mv*res);vec3 H=en(his(h)),e=sd*mix(1.5,1.1,smoothstep(1.,14.,sp))+1e-4,v=H-m1,r=abs(v/e);float k=max(r.x,max(r.y,r.z));if(k>1.)H=m1+v/k;
+    gl_FragColor=vec4(de(mix(H,cu,mix(.075,.15,smoothstep(2.,26.,sp)))),1.);}`,{...all,tHis:{value:null},uRe:{value:new T.Matrix4()},uP0:{value:new T.Matrix4()},uMv:{value:new T.Vector3()},uPl:{value:new T.Vector3()},uJk:{value:new T.Vector3()}});
+  this.mCopy=FS('uniform sampler2D tC;void main(){gl_FragColor=textureLod(tC,vUv,0.);}',{tC:{value:null}});
   // lensa: kedalaman bidang (bokeh)
   this.mLens=FS('#define TAPS '+({low:6,medium:9,high:12,ultra:22}[this.q.level]||12)+'\n'+DEP+/*glsl*/`uniform vec4 uDof;uniform float uDofS;
    float coc(float z,bool sky){float f=clamp(log(max(z,1.)/uDof.x)/log(uDof.y/uDof.x),0.,1.);f=f*f*(3.-2.*f);if(sky)f*=uDofS;float n=clamp((uDof.w-z)/uDof.w,0.,1.);return max(f,n*1.3)*uDof.z;}
@@ -249,13 +268,12 @@ export class Gfx{
     float g=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(g)*vec3(.9,.95,1.05),uDead*.7);c*=1.-uDead*dot(q,q)*1.6;c*=1.-uFade;gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));}`,all);
   this.mFXAA=FS(/*glsl*/`uniform sampler2D tC;uniform vec2 px;uniform float uFrame;
    void main(){vec4 m=textureLod(tC,vUv,0.);float n=textureLod(tC,vUv+vec2(0.,px.y),0.).a,s=textureLod(tC,vUv-vec2(0.,px.y),0.).a,e=textureLod(tC,vUv+vec2(px.x,0.),0.).a,w=textureLod(tC,vUv-vec2(px.x,0.),0.).a;float mx=max(m.a,max(max(n,s),max(e,w))),mn=min(m.a,min(min(n,s),min(e,w)));vec3 c=m.rgb;
-    if(mx-mn>max(.05,mx*.14)){float nw=textureLod(tC,vUv+vec2(-px.x,px.y),0.).a,ne=textureLod(tC,vUv+px,0.).a,sw=textureLod(tC,vUv-px,0.).a,se=textureLod(tC,vUv+vec2(px.x,-px.y),0.).a;vec2 d=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));float r=1./(min(abs(d.x),abs(d.y))+max((nw+ne+sw+se)*.03,.008));d=clamp(d*r,-6.,6.)*px;vec3 a=.5*(textureLod(tC,vUv+d*(-.1667),0.).rgb+textureLod(tC,vUv+d*.1667,0.).rgb),b=a*.5+.25*(textureLod(tC,vUv-d*.5,0.).rgb+textureLod(tC,vUv+d*.5,0.).rgb);float lb=dot(b,vec3(.299,.587,.114));c=lb<mn||lb>mx?a:b;}
-    else{vec3 a=(textureLod(tC,vUv+vec2(0.,px.y),0.).rgb+textureLod(tC,vUv-vec2(0.,px.y),0.).rgb+textureLod(tC,vUv+vec2(px.x,0.),0.).rgb+textureLod(tC,vUv-vec2(px.x,0.),0.).rgb)*.25;c+=clamp((c-a)*.55,-.09,.09);}
-    float g=fract(sin(dot(gl_FragCoord.xy+mod(uFrame,61.)*7.1,vec2(12.9898,78.233)))*43758.5453)-.5;c+=g*.018;gl_FragColor=vec4(c,1.);}`,{tC:{value:null},px:{value:new T.Vector2()},uFrame:u.uFrame});
+    {vec3 a=(textureLod(tC,vUv+vec2(0.,px.y),0.).rgb+textureLod(tC,vUv-vec2(0.,px.y),0.).rgb+textureLod(tC,vUv+vec2(px.x,0.),0.).rgb+textureLod(tC,vUv-vec2(px.x,0.),0.).rgb)*.25;c+=clamp((c-a)*.95,-.08,.08);}
+    float g=fract(sin(dot(gl_FragCoord.xy+mod(uFrame,61.)*7.1,vec2(12.9898,78.233)))*43758.5453)-.5;c+=g*.009;gl_FragColor=vec4(c,1.);}`,{tC:{value:null},px:{value:new T.Vector2()},uFrame:u.uFrame});
  }
  resize(){const w=view.w,h=view.h,dpr=Math.min(devicePixelRatio||1,this.q.dpr,Math.sqrt(this.q.px/(w*h)))*this.scale;this.r.setPixelRatio(1);const W=Math.max(320,Math.round(w*dpr)),H=Math.max(240,Math.round(h*dpr));if(this.W==W&&this.H==H)return;this.W=W;this.H=H;this.r.setSize(W,H,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();
-  for(const k of ['rs','ra','rb','rv','rc','rl','rd'])this[k]?.dispose();this.bl?.forEach(b=>b.dispose());
-  const dt=new T.DepthTexture(W,H,T.FloatType);this.rs=RT(W,H,{depthBuffer:true,depthTexture:dt,samples:this.q.msaa});const hw=W>>1,hh=H>>1;this.ra=new T.WebGLRenderTarget(hw,hh,{depthBuffer:false});this.rb=this.ra.clone();this.rv=RT(hw,hh);this.rc=RT(W,H);this.rd=RT(W,H);this.rl=new T.WebGLRenderTarget(W,H,{depthBuffer:false});
+  for(const k of ['rs','ra','rb','rv','rc','rl','rd','h0','h1'])this[k]?.dispose();this.bl?.forEach(b=>b.dispose());
+  const dt=new T.DepthTexture(W,H,T.FloatType);this.rs=RT(W,H,{depthBuffer:true,depthTexture:dt,samples:this.q.msaa});const hw=W>>1,hh=H>>1;this.ra=new T.WebGLRenderTarget(hw,hh,{depthBuffer:false});this.rb=this.ra.clone();this.rv=RT(hw,hh);this.rc=RT(W,H);this.rd=RT(W,H);this.h0=RT(W,H);this.h1=RT(W,H);this.noHis=true;this.rl=new T.WebGLRenderTarget(W,H,{depthBuffer:false});
   this.bl=[];for(let i=1;i<=6;i++)this.bl.push(RT(Math.max(2,W>>i),Math.max(2,H>>i)));this.pu.res.value.set(W,H)}
  // bayangan gunung berganti dengan peralihan halus, bukan melompat
 bakeSun(now){const r=this.r;pass(r,this.mSunBake,this.sunNew);this.sunK=now||!this.sunK0?1:.03;this.sunK0=1;this.sunN=180;this.fadeSun()}
@@ -280,11 +298,18 @@ render(sun){const r=this.r,c=this.cam,u=this.pu;r.info.reset();u.uFrame.value++;
   /* kaskade jauh digambar ulang bergantian; kaskade dekat (pendaki dan kakinya) setiap frame */
   const ss=sun.shadow,sf=this._sf||={n:0,p:new T.Vector3(1e9,0,0),d:new T.Vector3(),v:new T.Vector3()};c.getWorldDirection(sf.v);const full=!ss.map||sf.n++>=2||sf.p.distanceTo(c.position)>.9||sf.v.dot(sf.d)<.9985;ss.partial=!full;if(full){sf.n=0;sf.p.copy(c.position);sf.d.copy(sf.v)}
   const oc=this._oc||=r.clear;r.clear=full?oc:(...a)=>{if(r.getRenderTarget()===ss.map){r.state.setScissorTest(true);r.state.scissor(this._sv||=new T.Vector4(0,0,ss.mapSize.x,ss.mapSize.y));oc.call(r,...a);r.state.setScissorTest(false)}else oc.call(r,...a)};
+  /* geser kamera kurang dari satu piksel (urutan Halton) */
+  const t=this._t||={P:new T.Matrix4(),I:new T.Matrix4(),V:new T.Matrix4(),P1:new T.Matrix4(),p:new T.Vector3(1e9,0,0),f:new T.Vector3(),pl:new T.Vector3(),n:0};t.P.copy(c.projectionMatrix);t.I.copy(c.projectionMatrixInverse);const hl=(i,b)=>{let f=1,s=0;while(i>0){f/=b;s+=f*(i%b);i=i/b|0}return s-.5},ji=t.n++%8+1,jx=hl(ji,2),jy=hl(ji,3);U.uJit.value=ji*2.399;
+  c.projectionMatrix.elements[8]+=2*jx/this.W;c.projectionMatrix.elements[9]+=2*jy/this.H;c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
   r.setRenderTarget(this.rs);r.setClearColor(0,0);r.render(this.scene,c);r.clear=oc;
   u.tC.value=this.rs.texture;u.tD.value=this.rs.depthTexture;u.iP.value.copy(c.projectionMatrixInverse);u.P.value.copy(c.projectionMatrix);u.iV.value.copy(c.matrixWorld);
   const sh=sun.shadow;if(sh.map){u.tShadow.value=sh.map.depthTexture||sh.map.texture;for(let i=0;i<2;i++){u.uShM.value[i].copy(sh._matrices[i]);u.uShC.value[i].copy(sh._cascadeData[i])}}
   pass(r,this.mAO,this.ra);u.tAO.value=this.ra.texture;pass(r,this.mBlur,this.rb);u.tAO.value=this.rb.texture;pass(r,this.mVol,this.rv);u.tV.value=this.rv.texture;pass(r,this.mComp,this.rc);
-  let hd=this.rc;if(u.uDof.value.z>.6){u.tC.value=this.rc.texture;pass(r,this.mLens,this.rd);hd=this.rd}
+  {const m=this.mTAA.uniforms,cut=this.noHis||t.p.distanceTo(c.position)>2.5||t.f.dot(sf.v)<.8;m.uP0.value.copy(t.P);m.uRe.value.multiplyMatrices(t.P1,t.V).multiply(c.matrixWorld);m.uJk.value.set(jx,jy,cut?1:0);const pl=U.uPlayer.value;m.uPl.value.copy(pl);m.uMv.value.copy(pl).sub(t.pl);if(m.uMv.value.length()>1)m.uMv.value.set(0,0,0);m.uMv.value.transformDirection(c.matrixWorldInverse).multiplyScalar(pl.distanceTo(t.pl)>1?0:pl.distanceTo(t.pl));
+   m.tHis.value=this.h0.texture;u.tC.value=this.rc.texture;pass(r,this.mTAA,this.h1);[this.h0,this.h1]=[this.h1,this.h0];this.noHis=false;t.p.copy(c.position);t.f.copy(sf.v);t.pl.copy(pl);t.P1.copy(t.P);t.V.copy(c.matrixWorldInverse)}
+  /* hujan, percikan, dan daun gugur digambar sesudahnya supaya tetap tajam */
+  c.projectionMatrix.copy(t.P);c.projectionMatrixInverse.copy(t.I);let hd=this.h0;if(this.fxs.children.some(o=>o.visible)){this.mCopy.uniforms.tC.value=hd.texture;pass(r,this.mCopy,this.rc);hd=this.rc;FXD.value=this.rs.depthTexture;const ac=r.autoClear;r.autoClear=false;r.setRenderTarget(hd);r.render(this.fxs,c);r.autoClear=ac}
+  if(u.uDof.value.z>.6){u.tC.value=hd.texture;pass(r,this.mLens,this.rd);hd=this.rd}
   let src=hd;for(let i=0;i<this.bl.length;i++){const m=this.mDown.uniforms;m.tC.value=src.texture;m.px.value.set(1/src.width,1/src.height);m.first.value=i==0?1:0;pass(r,this.mDown,this.bl[i]);src=this.bl[i]}
   r.autoClear=false;for(let i=this.bl.length-1;i>0;i--){const m=this.mUp.uniforms;m.tC.value=this.bl[i].texture;m.px.value.set(1/this.bl[i].width,1/this.bl[i].height);pass(r,this.mUp,this.bl[i-1])}r.autoClear=true;
   u.tC.value=hd.texture;u.tB.value=this.bl[0].texture;u.tL.value=this.bl[3].texture;pass(r,this.mTone,this.rl);const f=this.mFXAA.uniforms;f.tC.value=this.rl.texture;f.px.value.set(1/this.W,1/this.H);pass(r,this.mFXAA,null)}

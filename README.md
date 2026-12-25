@@ -30,15 +30,26 @@ untuk main sendiri. Room disimpan di memori: hilang saat server dimatikan atau 3
 WASD jalan, Shift lari, Spasi lompat, mouse memutar kamera, roda mouse zoom, E aksi, R duduk, T rebahan, Q minum,
 F makan, L senter, C merunduk dan tahan angin, P foto, G melambai, I ransel, M peta besar, N suara,
 Enter chat, V bicara dekat, B bicara lewat HT (di room),
-Esc jeda. Semua info selalu tampil di layar. Di layar sentuh tersedia joystick dan tombol,
+Esc jeda, X bongkar tenda (di pintunya). Semua info selalu tampil di layar. Di layar sentuh tersedia joystick dan tombol,
 dan game selalu tampil horizontal walau HP dipegang tegak.
+
+## Tenda, waktu, dan tenaga
+
+- **Tenda** (`js/tenda.js`) dibawa di ransel dan bisa didirikan di area pos atau camp: tekan E, atau lewat kartu Tenda di
+  menu ransel. Di pintunya, E untuk masuk dan X untuk membongkar. Di dalam: L lampu, K masak air (memakai satu botol),
+  I persediaan, T tidur, E keluar, X bongkar. Tenda ikut tersimpan, dan di room terlihat oleh pendaki lain.
+- **Waktu** (`js/waktu.js`): siang 05.30 sampai 18.00 berjalan 34x waktu nyata (sekitar 22 menit), malam 20x (sekitar
+  35 menit). Tidur di tenda pada pukul 17.00 sampai menjelang fajar melompat ke 05.15. Di room, lompatan terjadi setelah
+  semua pendaki tidur.
+- **Tenaga** hanya pulih saat duduk, rebahan, atau tidur, sekitar 1,5 sampai 2,5 menit dari kosong sampai penuh.
+- **Setelah hujan** tanah, tumbuhan, dan genangan mengering bertahap selama 5 jam permainan.
 
 ## Peta dan batas jalur
 
 Peta 3D di kiri bawah (`js/map.js`) dibuat dari data ketinggian gunung yang sama dengan dunianya: jalur, pos, puncak,
 teman satu room, dan posisimu (tanda KAMU). Klik peta atau tekan M untuk membesarkan, geser untuk memutar, gulir untuk zoom.
 
-Pendaki dibatasi dinding tak terlihat 3 m dari garis tengah jalur (`LEBAR` di `js/main.js`). Area basecamp, pos, camp,
+Pendaki dibatasi dinding tak terlihat 13 m dari garis tengah jalur (`LEBAR` di `js/main.js`). Area basecamp, pos, camp,
 puncak, dan lorong ke bangku, warung, serta mata air tetap terbuka.
 
 ## Kualitas grafis

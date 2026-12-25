@@ -1,4 +1,5 @@
 // Main bareng: menghubungkan room, pendaki lain, chat, dan voice chat dengan permainan
+import {maju} from './waktu.js';
 import * as T from 'three';
 import {Net} from './net.js';
 import {Crowd,F} from './crowd.js';
@@ -9,12 +10,12 @@ const $=s=>document.querySelector(s),el=(t,c,s)=>{const e=document.createElement
 const local=/^(localhost|127\.|\[::1\])/.test(location.hostname);
 export class Room{
  constructor(g){this.g=g;this.v=new Voice(b=>this.net.raw(b));this.v.setVol(g.opt.vv??1);this.v.open=g.opt.mic=='open';this.talk=[];this.tags=[];this.sayQ=[];this.mt=0;
-  this.net=new Net({add:(p,nw)=>{this.crowd?.add(p);if(nw&&this.in)this.line(null,`${p.name} bergabung`);this.count()},del:p=>{this.crowd?.del(p.id);if(this.in)this.line(null,`${p.name} keluar`);this.count()},host:()=>this.count(),state:(id,t,s)=>{if(!this.crowd)return;const q=this.net.ps.get(id);if(q)q.on=true;this.crowd.push(id,t,s)},chat:(id,s)=>this.said(id,s),slow:()=>this.line(null,'Terlalu cepat. Tunggu sebentar sebelum mengirim lagi.'),
+  this.net=new Net({add:(p,nw)=>{this.crowd?.add(p);if(nw&&this.in)this.line(null,`${p.name} bergabung`);this.count()},del:p=>{this.crowd?.del(p.id);if(this.in)this.line(null,`${p.name} keluar`);this.count()},host:()=>this.count(),state:(id,t,s)=>{if(!this.crowd)return;const q=this.net.ps.get(id);if(q)q.on=true;this.crowd.push(id,t,s)},chat:(id,s)=>this.said(id,s),zz:(n,of)=>g.zz(n,of),pagi:h=>g.pagi(h),slow:()=>this.line(null,'Terlalu cepat. Tunggu sebentar sebelum mengirim lagi.'),
    voice:(id,ch,seq,b)=>{const p=this.crowd?.P.get(id);if(!this.in||!p||p.mute||!p.on)return;this.v.recv(id,ch,seq,b,this.space(p,ch))},out:s=>{this.end();g.toast('Keluar dari room',s,6,'warn')},lost:k=>!k&&this.retry()});
   const f=$('#cf'),i=$('#ci');f.onsubmit=e=>{e.preventDefault();const s=i.value.trim();if(s&&this.on)this.net.json({t:'chat',s});i.value='';this.close()};i.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'){e.preventDefault();this.close()}};i.onblur=()=>setTimeout(()=>this.typing&&document.activeElement!=i&&this.close(),120);$('#cb').onclick=()=>this.chat();$('#rc').onclick=()=>g.open('peers');$('#rcopy').onclick=e=>this.copy(e.target);
   const off=()=>{this.v.ptt=null};addEventListener('blur',off);document.addEventListener('visibilitychange',()=>document.hidden&&off())}
  get on(){return this.net.on}get rid(){return this.net.rid}get n(){return this.net.ps.size+1}
- sec(){return this.net.now()/1000}time(){return this.net.time0+this.sec()*34/3600}
+ sec(){return this.net.now()/1000}time(){return maju(this.net.time0,this.sec()-this.net.s0)}
  async join(m){const q=await this.net.connect({...m,...this.g.who(),cid:this.g.cid});this.cn=0;this.count();return q}
  // masuk dunia
  async prepare(){if(!this.crowd)this.crowd=await Crowd.make(this.g.gfx().scene,this.g.gfx().q.level=='low');this.crowd.clear();for(const p of this.net.ps.values())this.crowd.add(p)}

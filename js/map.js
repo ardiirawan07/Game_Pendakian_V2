@@ -45,6 +45,7 @@ export class Map3D{
   const at=(x,y)=>this.proj(U,x,this.hAt(x,y)+1.5,y),dia=(x,y,r,f,s,lw)=>{g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r,y);g.lineTo(x,y+r);g.lineTo(x-r,y);g.closePath();g.fillStyle=f;g.strokeStyle=s;g.lineWidth=lw;g.stroke();g.fill()};
   const T=[];for(const p of this.air){const[x,y]=at(p.x,p.z);T.push({x,y,n:'MATA AIR',bg:'#bfe3ee',f:'#4fb4d3',p:0})}
   for(const p of this.W.pos){const[x,y]=at(p.x,p.z),tp=p.type=='top';T.push({x,y,n:tp?'PUNCAK '+this.W.M.summit.toLocaleString('id-ID'):p.type=='base'?'BASECAMP':(p.name.match(/^Pos \d+/)?.[0]||p.name).toUpperCase(),bg:tp?O:KR,f:o.reached.includes(p.idx)?O:'#fff',p:tp?3:1,tp})}
+  if(o.tenda){const[x,y]=at(o.tenda.x,o.tenda.z);T.push({x,y,n:'TENDA',bg:'#fff',f:'#1d5c66',p:2})}
   const me=at(o.x,o.z);T.push({x:me[0],y:me[1],n:'KAMU',bg:'#c8401a',fg:'#fff',f:O,p:4,me:1});
   // nama di atas tiang; yang bertumpuk dinaikkan
   const fs=(o.big?14:11)*z,hh=fs*1.72;g.font=`700 ${fs}px Archivo,sans-serif`;try{g.fontStretch='condensed'}catch{}g.textBaseline='middle';g.textAlign='left';const used=[[me[0]-11*z,me[1]-fs*.86,22*z]],L=T.filter(q=>o.big||q.me);

@@ -55,7 +55,7 @@ export class Terrain{
     vec3 alb=ca.rgb*(.72+.56*nB.b);alb*=mix(1.,.62+.76*ca.a,.55*(1.-fk));
     ${W.M.lake?`{vec2 lq=P-vec2(${W.M.lake.x.toFixed(1)},${W.M.lake.z.toFixed(1)});float wt2=smoothstep(${(W.M.lake.y+1.1).toFixed(1)},${(W.M.lake.y+.15).toFixed(1)},vWPos.y)*step(length(lq),${(W.M.lake.r*1.8).toFixed(1)});alb*=mix(1.,.45,wt2);gR=mix(gR,.35,wt2);}`:''}
     {float rut=smoothstep(.75,.1,td+(nC.g-.5)*.4),ed=smoothstep(.45,.0,abs(td-tw_-.12));alb*=1.-(.20*rut*wt+.22*ed*(1.-ws))*nw*smoothstep(160.,30.,cd);alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.12,.95,.76),.35*smoothstep(1.7,.7,td)*(1.-wt)*nw);}
-    float pf=pud(P);float wet=uWet*(.55+.45*nA.r);wet=max(wet,uPud*smoothstep(-.55,.0,pf));if(roofIn(P,-.3))wet*=.1;alb*=1.-.45*wet;alb*=1.-.28*smoothstep(-.25,.05,pf);gR=mix(gR,.38,wet*(1.-sl*2.));diffuseColor.rgb=alb;`,
+    float pf=pud(P);float wet=uWet*(.55+.45*nA.r);wet=max(wet,uPud*smoothstep(-.55,.0,pf));if(roofIn(P,-.3))wet*=.1;alb*=1.-.56*wet;alb*=1.-.28*smoothstep(-.25,.05,pf);gR=mix(gR,mix(.36,.17,smoothstep(.42,.62,nA.r)*uWet),wet*(1.-sl*1.4));diffuseColor.rgb=alb;`,
     roughnessmap_fragment:'float roughnessFactor=clamp(gR,.05,1.);',normal_fragment_maps:'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);'}});
   m.side=T.FrontSide;this.mesh=new T.Mesh(g,m);this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;this.mesh.renderOrder=2;this.mesh.castShadow=false;this.geo=g;this.fr=new T.Frustum();this.pm=new T.Matrix4();this.box=new T.Box3();this.k=2.3}
  update(cam){this.pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse.copy(cam.matrixWorld).invert());this.fr.setFromProjectionMatrix(this.pm);this.n=0;const cx=cam.position.x,cz=cam.position.z,W=this.W,k=this.k;
