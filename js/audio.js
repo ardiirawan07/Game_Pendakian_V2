@@ -11,6 +11,8 @@ export class Sound{constructor(){this.on=true}
   if(t>this.nt){this.nt=t+.11;/* tonggeret di hutan siang dan senja */const c=s.forest*(s.day>.25?1:0)*(1-s.rain*1.6)*Math.max(0,Math.sin(t*.13)*.6+.35);if(c>.08)this.noise(5200+400*Math.sin(t*.13),.07,.030*c,'bandpass')}
   if(t>this.nf){this.nf=t+.35+R()*.7;if(s.wet>.35&&s.rain<.75&&s.alt<.6&&(s.day<.5||s.lake))this.frog(R()*1.6-.8)}
   if(t>this.nd){this.nd=t+9+R()*14;if(s.camp&&s.time>4.4&&s.time<8.5)this.rooster(R()-.5)}}
+ kokok(){if(!this.c)return;for(let k=0;k<5;k++)this.tone(620+Math.random()*160,430,.07,.035,'sawtooth',k*.12);for(let k=0;k<7;k++)this.noise(700+Math.random()*500,.05,.16,'bandpass',.05+k*.065)}
+ gaok(p){if(!this.c)return;for(let k=0;k<3;k++){this.tone(640,470,.24,.030,'sawtooth',k*.36,p);this.noise(1500,.22,.05,'bandpass',k*.36)}for(let k=0;k<6;k++)this.noise(520,.07,.16,'bandpass',.1+k*.12)}
  owl(p){for(const[a,d]of[[0,.22],[.42,.16],[.66,.55]])this.tone(395,360,d,.045,'sine',a,p)}
  dove(p){for(let k=0;k<3;k++){this.tone(560,690,.13,.022,'sine',k*.95,p);this.tone(640,600,.16,.024,'sine',k*.95+.17,p);this.tone(590,520,.24,.022,'sine',k*.95+.36,p)}}
  gecko(p){for(let k=0;k<4;k++){this.tone(520,300,.08,.028,'square',k*.62,p);this.tone(330,250,.13,.022,'square',k*.62+.16,p)}}

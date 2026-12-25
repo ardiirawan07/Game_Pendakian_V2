@@ -4,7 +4,7 @@
 // Opsional: PORT, HOST, serta CERT dan KEY (berkas PEM) untuk HTTPS.
 import http from 'http';import https from 'https';import fs from 'fs';import path from 'path';import os from 'os';import {fileURLToPath} from 'url';import {rooms} from './rooms.js';
 const root=path.dirname(fileURLToPath(import.meta.url)),port=+process.env.PORT||5188,lan=process.argv.includes('--lan'),host=process.env.HOST||(lan?'0.0.0.0':'127.0.0.1');
-const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.png':'image/png','.gltf':'model/gltf+json','.bin':'application/octet-stream','.woff2':'font/woff2','.json':'application/json','.svg':'image/svg+xml'};
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.png':'image/png','.gltf':'model/gltf+json','.bin':'application/octet-stream','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json','.svg':'image/svg+xml'};
 const OPEN=['js','css','lib','assets'];// hanya folder ini (dan index.html) yang dibagikan
 const R=rooms();
 const json=(s,c,o)=>{s.writeHead(c,{'Content-Type':'application/json','Cache-Control':'no-store'});s.end(JSON.stringify(o))};

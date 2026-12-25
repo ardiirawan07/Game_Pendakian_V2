@@ -54,6 +54,16 @@ dan game selalu tampil horizontal walau HP dipegang tegak.
 - **Mata air** (`js/air.js`): riak dihitung dengan persamaan gelombang, aliran mengikuti gravitasi dan terpotong saat
   ditampung. Hanya botol kosong yang kamu bawa yang bisa diisi.
 
+## Flora dan fauna
+
+- **Satwa** (`js/satwa.js`): rusa di sabana, monyet, ayam hutan, gagak, elang, kawanan burung kecil, kupu-kupu, capung di
+  dekat air, dan katak saat basah atau malam. Mereka merumput, menoleh ke pendaki, lalu kabur kalau didekati atau kamu
+  berlari, dan muncul lagi di tempat lain. Gerakannya hanya di layar masing-masing, tidak disamakan antar pemain di room.
+- **Flora** (`buildFlora` di `js/veg.js`): jelatang, gulma, calathea, semanggi, tapak dara, daisy di sabana Prau, padang
+  verbena ungu di Oro-oro Ombo, anggrek di batang pohon, pisang di dekat basecamp, tunggul, dan ranting.
+- Berkas `.bin` berisi bentuk dan gerak yang sudah diperkecil; seluruh aset baru sekitar 8 MB. Pembuat dan lisensinya ada di
+  `assets/KREDIT.md` dan harus ikut disertakan kalau game ini dibagikan.
+
 ## Peta dan batas jalur
 
 Peta 3D di kiri bawah (`js/map.js`) dibuat dari data ketinggian gunung yang sama dengan dunianya: jalur, pos, puncak,
@@ -75,6 +85,7 @@ Resolusi render dibatasi per kualitas (`px`) dan turun otomatis bila fps rendah.
 ## Aset pihak ketiga
 
 - Tekstur dan model hasil scan: Poly Haven, lisensi CC0.
+- Satwa, anggrek, dan pisang: berbagai pembuat, lisensi CC BY 4.0 (`assets/KREDIT.md`).
 - three.js: lisensi MIT (`lib/LICENSE`).
 - Font Archivo: SIL Open Font License.
 
