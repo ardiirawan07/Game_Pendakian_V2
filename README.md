@@ -80,6 +80,8 @@ dan game selalu tampil horizontal walau HP dipegang tegak.
   serta parkiran motor dan mobil. Semua orang digambar sekaligus lewat `Crowd`, dan semua kendaraan jadi satu gambar.
 - **Kampung basecamp** (`js/desa.js`): paving, lahan parkir dan jalan aspal keluar gunung, taman dengan meja berpayung dan saung,
   serta rumah warga berwarna. Paving dan aspal digambar di shader medan (`js/terrain.js`) dari satu peta jarak kecil.
+- **Basecamp Prau** (`js/patakbanteng.js`, `js/peta-prau.js`): mengikuti denah asli Patakbanteng dari OpenStreetMap (198 rumah, jalan, ladang)
+  dan ciri khasnya: loket merah muda, gerbang spanduk, tangga warna-warni, Pos 1 beratap biru, dan gapura segitiga Pos 2.
 - **Satwa** (`js/satwa.js`): rusa di sabana, monyet, ayam hutan, gagak, elang, kawanan burung kecil, kupu-kupu, capung di
   dekat air, dan katak saat basah atau malam. Mereka merumput, menoleh ke pendaki, lalu kabur kalau didekati atau kamu
   berlari, dan muncul lagi di tempat lain. Gerakannya hanya di layar masing-masing, tidak disamakan antar pemain di room.

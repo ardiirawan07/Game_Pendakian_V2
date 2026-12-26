@@ -37,3 +37,8 @@ Tanaman berikut dari [Poly Haven](https://polyhaven.com), lisensi CC0.
 Bentuk kepala, mata, alis, bulu mata, rambut, tangan, dan tekstur kulit berasal dari aset dasar
 [MakeHuman](https://github.com/makehumancommunity/makehuman) yang berlisensi CC0, lalu dipotong, dipose, dan dipadatkan
 untuk game ini. Berkasnya ada di `assets/orang`. Pakaian, ransel, dan sepatu dibuat sendiri lewat kode.
+
+## Denah Patakbanteng (OpenStreetMap, ODbL)
+
+Letak jalan, bangunan, dan ladang basecamp Prau di `js/peta-prau.js` diolah dari data © kontributor
+[OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL 1.0.

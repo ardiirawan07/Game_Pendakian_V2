@@ -52,3 +52,9 @@ export const MOUNTAINS=[
  springs:[4,11.2],logs:[2.6,6.5,7.3,8.5],bridge:3.4,forest:(x,z,h)=>smooth(230,110,z+noise(x*.01,z*.01)*90)*smooth(-420,-250,z)*smooth(560,640,hyp(x+550,z+650))*.75+.10*smooth(-300,100,z)*smooth(-.1,.5,noise(x*.006,z*.006)),
  sand:(x,z,h)=>smooth(330,190,hyp(x+30,z+930)+noise(x*.012,z*.012)*70)*.95}
 ];
+// Patakbanteng: lereng di sekitar basecamp Prau dibentuk mengikuti desa aslinya. Dari halaman basecamp, gang turun ke Jalan Dieng
+// dan rumah warga naik di sisi seberangnya. (a searah jalur, b ke kanan jalur)
+export const PRAU={x:80,z:1190,u:[-.63941266,-.76886374]};
+{const P=MOUNTAINS.find(m=>m.id=='prau'),m0=P.macro.bind(P),f0=P.forest.bind(P),n=[-PRAU.u[1],PRAU.u[0]],Y=m0(PRAU.x,PRAU.z);const ab=(x,z)=>{const dx=x-PRAU.x,dz=z-PRAU.z;return[dx*PRAU.u[0]+dz*PRAU.u[1],dx*n[0]+dz*n[1]]},W=(a,b)=>(1-smooth(.80,1.45,hyp((a+55)/140,(b-20)/205)))*(1-smooth(48,115,a));
+ P.macro=(x,z)=>{const h=m0(x,z);if(Math.abs(x-PRAU.x)>520||Math.abs(z-PRAU.z)>520)return h;const[a,b]=ab(x,z),w=W(a,b);if(w<=0)return h;const s=-.407*a+.914*b,y=Y+(s>0?-.052*s:-.085*s*smooth(0,60,-s))+5.6*smooth(13,42,a)+.05*Math.max(0,a-42)+noise(x*.021,z*.021)*.8;return lerp(h,y,w)};
+ P.forest=(x,z,h)=>{const f=f0(x,z,h);if(Math.abs(x-PRAU.x)>420||Math.abs(z-PRAU.z)>420)return f;const[a,b]=ab(x,z);return f*(1-(1-smooth(.62,1.0,hyp((a+50)/150,(b-20)/215)))*(1-smooth(60,95,a))*.93)}}
