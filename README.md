@@ -12,7 +12,7 @@ Lalu buka http://localhost:5188. Berkas harus dibuka lewat server, bukan klik ga
 
 Di menu, pilih **Main bareng**, buat room, lalu bagikan kode atau tautannya. Jam dan cuaca di room sama untuk semua orang.
 
-- **Chat:** Enter. Nama dan pesan juga tampil di atas kepala pendaki.
+- **Chat:** kolomnya selalu tampil di kiri bawah (klik atau Enter); di HP ketuk **Chat**. Nama dan pesan juga tampil di atas kepala pendaki.
 - **Voice chat:** tahan V untuk bicara ke orang dalam 45 m (makin jauh makin pelan), tahan B untuk bicara lewat HT ke
   satu room. Browser hanya mengizinkan mikrofon di `localhost` atau HTTPS.
 

@@ -100,6 +100,9 @@ export async function makeNoise(){
 
 const QUAD=new T.PlaneGeometry(2,2),FV='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const qs=new T.Scene(),qc=new T.OrthographicCamera(-1,1,1,-1,0,1),qm=new T.Mesh(QUAD);qm.frustumCulled=false;qs.add(qm);
+// benda khusus bayangan hanya dinyalakan selama peta bayangan dibuat, jadi tidak membebani gambar utama
+export const BAYANG=new Set;
+export function pasangBayang(r){const m=r.shadowMap,f=m.render;m.render=function(l,s,c){for(const o of BAYANG)o.visible=o.pakai!==false;try{return f.call(m,l,s,c)}finally{for(const o of BAYANG)o.visible=false}}}
 export function pass(r,m,rt){qm.material=m;r.setRenderTarget(rt);r.render(qs,qc)}
 export const FS=(frag,u={},x={})=>new T.ShaderMaterial({vertexShader:FV,fragmentShader:'precision highp sampler3D;precision highp sampler2DShadow;varying vec2 vUv;\n'+frag,uniforms:u,depthTest:false,depthWrite:false,blending:T.NoBlending,...x});
 const FXD={value:null};
@@ -125,7 +128,7 @@ export function sunTransmittance(y){const s=Math.max(-.12,y),z=Math.acos(clamp(s
 const SKYUV=`vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5,sqrt(clamp(asin(clamp(d.y,-1.,1.))/1.5707963,0.,1.)));}`;
 export const Q={level:'high'};
 export class Gfx{
- constructor(canvas,quality){this.q=quality;T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replaceAll('SUN_TAPS',{low:'6',medium:'8',high:'12',ultra:'20'}[quality.level]||'12').replaceAll('SUN_LEAF',{low:'3',medium:'4',high:'4',ultra:'10'}[quality.level]||'4');const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:false});
+ constructor(canvas,quality){this.q=quality;T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replaceAll('SUN_TAPS',{low:'6',medium:'8',high:'12',ultra:'20'}[quality.level]||'12').replaceAll('SUN_LEAF',{low:'3',medium:'4',high:'4',ultra:'10'}[quality.level]||'4');const r=this.r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:false});pasangBayang(r);
   r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.autoClear=true;r.info.autoReset=false;
   this.scene=new T.Scene();this.scene.environmentIntensity=.92;this.cam=new T.PerspectiveCamera(58,1,.2,30000);this.fxs=new T.Scene();this.exposure=1;this.sea=1;this.fog=1;this.scale=1;
   this.sunShadowRT=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false,type:T.HalfFloatType});this.sunNew=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false});this.mFade=FS('uniform sampler2D tC;uniform float k;void main(){gl_FragColor=vec4(textureLod(tC,vUv,0.).rgb,k);}',{tC:{value:this.sunNew.texture},k:{value:1}},{blending:T.NormalBlending,transparent:true});U.tSun.value=this.sunShadowRT.texture;
@@ -155,9 +158,9 @@ export class Gfx{
   this.envScene=new T.Scene();this.envScene.add(this.skyDome);this.pm=new T.PMREMGenerator(r);
   this.buildPost();this.resize()}
  buildPost(){const u=this.pu={tC:{value:null},tD:{value:null},tAO:{value:null},tV:{value:null},tB:{value:null},iP:{value:new T.Matrix4()},iV:{value:new T.Matrix4()},P:{value:new T.Matrix4()},res:{value:new T.Vector2()},uNF:{value:new T.Vector2(.2,30000)},
-   uCloud:{value:new T.Vector4()},uFog:{value:new T.Vector4()},uShM:{value:[new T.Matrix4(),new T.Matrix4()]},uShC:{value:[new T.Vector4(),new T.Vector4()]},tShadow:{value:null},uExp:{value:1},uBloom:{value:.038},uMoon:{value:new T.Vector3()},uFade:{value:0},uFrame:{value:0},uSat:{value:1.0},uLamp:{value:new T.Vector4()},uDead:{value:0},tL:{value:null},uWB:{value:new T.Vector3(1,1,1)},uGS:{value:new T.Vector3()},uGH:{value:new T.Vector3(1,1,1)},uGC:{value:1.3},tPrev:{value:null},uSkyMix:this.skyMix,uDof:{value:new T.Vector4(24,900,0,.01)},uDofS:{value:1},uFlare:{value:new T.Vector4()}};
+   uCloud:{value:new T.Vector4()},uFog:{value:new T.Vector4()},uShM:{value:[new T.Matrix4(),new T.Matrix4()]},uShC:{value:[new T.Vector4(),new T.Vector4()]},tShadow:{value:null},tExp:{value:null},uBloom:{value:.038},uMoon:{value:new T.Vector3()},uFade:{value:0},uFrame:{value:0},uSat:{value:1.0},uLamp:{value:new T.Vector4()},uDead:{value:0},tL:{value:null},uWB:{value:new T.Vector3(1,1,1)},uGS:{value:new T.Vector3()},uGH:{value:new T.Vector3(1,1,1)},uGC:{value:1.3},tPrev:{value:null},uSkyMix:this.skyMix,uDof:{value:new T.Vector4(24,900,0,.01)},uDofS:{value:1},uFlare:{value:new T.Vector4()}};
   const all={...U,...u};
-  const DEP=/*glsl*/`uniform sampler2D tC,tD,tAO,tV,tB,tSky,tAmb,tPrev;uniform mat4 iP,iV,P;uniform vec2 res,uNF;uniform vec4 uCloud,uFog,uLamp;uniform float uExp,uBloom,uFade,uFrame,uSat,uDead,uSkyMix;uniform vec3 uMoon;
+  const DEP=/*glsl*/`uniform sampler2D tC,tD,tAO,tV,tB,tSky,tAmb,tPrev;uniform mat4 iP,iV,P;uniform vec2 res,uNF;uniform vec4 uCloud,uFog,uLamp;uniform float uBloom,uFade,uFrame,uSat,uDead,uSkyMix;uniform sampler2D tExp;\n#define uExp texelFetch(tExp,ivec2(0),0).r\nuniform vec3 uMoon;
    vec3 vpos(vec2 uv,float d){vec4 p=iP*vec4(vec3(uv,d)*2.-1.,1.);return p.xyz/p.w;}float dz_(vec2 u){return textureLod(tD,u+.25/res,0.).r;}float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`+SKYUV;
   this.mAO=FS(DEP+/*glsl*/`uniform vec3 uSun;uniform vec4 uFx;void main(){float d=dz_(vUv);if(d>=.99999){gl_FragColor=vec4(1.);return;}vec3 p=vpos(vUv,d);vec2 e=1./res;
     // bayangan kontak: telusur pendek ke arah matahari agar benda kecil menapak
@@ -240,6 +243,12 @@ export class Gfx{
     for(int i=0;i<TAPS;i++){float a=float(i)*2.39996+ph,rr=sqrt((float(i)+.5)/float(TAPS))*R;vec2 u=clamp(vUv+vec2(cos(a),sin(a))*rr/res,vec2(.0005),vec2(.9995));float dd=dz_(u),zz=-vpos(u,min(dd,.9999999)).z;
      /* benda tajam di depan tidak merembes ke latar yang kabur */float k=zz>z*.93-.12?1.:smoothstep(rr*.6-.5,rr*.6+1.,coc(zz,dd>=.999999));vec3 c=min(textureLod(tC,u,0.).rgb,vec3(24.));k*=1.+min(dot(c,vec3(.3,.6,.1))*.12,1.);s+=c*k;W+=k;}
     gl_FragColor=vec4(s/W,1.);}`,all);
+  /* blur dihitung di setengah resolusi, lalu dicampur ke gambar tajam menurut besar blur tiap piksel */
+  this.uHalf={value:null};this.mLensC=FS(DEP+/*glsl*/`uniform vec4 uDof;uniform float uDofS;uniform sampler2D tHalf;
+   float coc(float z,bool sky){float f=clamp(log(max(z,1.)/uDof.x)/log(uDof.y/uDof.x),0.,1.);f=f*f*(3.-2.*f);if(sky)f*=uDofS;float n=clamp((uDof.w-z)/uDof.w,0.,1.);return max(f,n*1.3)*uDof.z;}
+   void main(){vec4 c0=textureLod(tC,vUv,0.);float d=dz_(vUv);float z=-vpos(vUv,min(d,.9999999)).z,R=coc(z,d>=.999999);gl_FragColor=R<.6?c0:vec4(mix(c0.rgb,textureLod(tHalf,vUv,0.).rgb,smoothstep(.6,1.9,R)),1.);}`,{...all,tHalf:this.uHalf});
+  /* eksposur otomatis dihitung di GPU (1x1 piksel). Membacanya ke CPU menahan frame sampai GPU selesai */
+  this.e0=RT(1,1);this.e1=RT(1,1);this.exp={key:.118,k:1};this.mExp=FS(`uniform sampler2D tC,tP;uniform float key,k;void main(){float s=0.,w=0.;for(int j=0;j<12;j++)for(int i=0;i<16;i++){vec2 u=(vec2(i,j)+.5)/vec2(16.,12.);float l=dot(textureLod(tC,u,0.).rgb,vec3(.25,.65,.1)),q=1.3-u.y;s+=log(min(l,30.)+1e-4)*q;w+=q;}float t=clamp(key/exp(s/w),.035,7.),p=texelFetch(tP,ivec2(0),0).r;if(!(p>1e-4&&p<100.))p=t;gl_FragColor=vec4(p*pow(t/p,k),0.,0.,1.);}`,{tC:{value:null},tP:{value:null},key:{value:.1},k:{value:1}});
   this.mDown=FS(`uniform sampler2D tC;uniform vec2 px;uniform float first;void main(){vec3 s=vec3(0.);float w=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec3 c=min(texture2D(tC,vUv+vec2(i,j)*px*1.4).rgb,vec3(60.));float k=(2.-abs(float(i)))*(2.-abs(float(j)));if(first>.5)k/=1.+max(c.r,max(c.g,c.b))*.5;s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{tC:{value:null},px:{value:new T.Vector2()},first:{value:0}});
   this.mUp=FS(`uniform sampler2D tC;uniform vec2 px;void main(){vec3 s=vec3(0.);for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)s+=texture2D(tC,vUv+vec2(i,j)*px).rgb*(2.-abs(float(i)))*(2.-abs(float(j)));gl_FragColor=vec4(s/16.*.82,1.);}`,{tC:{value:null},px:{value:new T.Vector2()}},{blending:T.AdditiveBlending,transparent:true});
   this.mTone=FS(DEP+/*glsl*/`
@@ -273,7 +282,7 @@ export class Gfx{
  }
  resize(){const w=view.w,h=view.h,dpr=Math.min(devicePixelRatio||1,this.q.dpr,Math.sqrt(this.q.px/(w*h)))*this.scale;this.r.setPixelRatio(1);const W=Math.max(320,Math.round(w*dpr)),H=Math.max(240,Math.round(h*dpr));if(this.W==W&&this.H==H)return;this.W=W;this.H=H;this.r.setSize(W,H,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();
   for(const k of ['rs','ra','rb','rv','rc','rl','rd','h0','h1'])this[k]?.dispose();this.bl?.forEach(b=>b.dispose());
-  const dt=new T.DepthTexture(W,H,T.FloatType);this.rs=RT(W,H,{depthBuffer:true,depthTexture:dt,samples:this.q.msaa});const hw=W>>1,hh=H>>1;this.ra=new T.WebGLRenderTarget(hw,hh,{depthBuffer:false});this.rb=this.ra.clone();this.rv=RT(hw,hh);this.rc=RT(W,H);this.rd=RT(W,H);this.h0=RT(W,H);this.h1=RT(W,H);this.noHis=true;this.rl=new T.WebGLRenderTarget(W,H,{depthBuffer:false});
+  const dt=new T.DepthTexture(W,H,T.FloatType);this.rs=RT(W,H,{depthBuffer:true,depthTexture:dt,samples:this.q.msaa});const hw=W>>1,hh=H>>1;this.ra=new T.WebGLRenderTarget(hw,hh,{depthBuffer:false});this.rb=this.ra.clone();this.rv=RT(hw,hh);this.rc=RT(W,H);this.rd=RT(W,H);this.rh?.dispose();this.rh=RT(hw,hh);this.h0=RT(W,H);this.h1=RT(W,H);this.noHis=true;this.rl=new T.WebGLRenderTarget(W,H,{depthBuffer:false});
   this.bl=[];for(let i=1;i<=6;i++)this.bl.push(RT(Math.max(2,W>>i),Math.max(2,H>>i)));this.pu.res.value.set(W,H)}
  // bayangan gunung berganti dengan peralihan halus, bukan melompat
 bakeSun(now){const r=this.r;pass(r,this.mSunBake,this.sunNew);this.sunK=now||!this.sunK0?1:.03;this.sunK0=1;this.sunN=180;this.fadeSun()}
@@ -309,8 +318,9 @@ render(sun){const r=this.r,c=this.cam,u=this.pu;r.info.reset();u.uFrame.value++;
    m.tHis.value=this.h0.texture;u.tC.value=this.rc.texture;pass(r,this.mTAA,this.h1);[this.h0,this.h1]=[this.h1,this.h0];this.noHis=false;t.p.copy(c.position);t.f.copy(sf.v);t.pl.copy(pl);t.P1.copy(t.P);t.V.copy(c.matrixWorldInverse)}
   /* hujan, percikan, dan daun gugur digambar sesudahnya supaya tetap tajam */
   c.projectionMatrix.copy(t.P);c.projectionMatrixInverse.copy(t.I);let hd=this.h0;if(this.fxs.children.some(o=>o.visible)){this.mCopy.uniforms.tC.value=hd.texture;pass(r,this.mCopy,this.rc);hd=this.rc;FXD.value=this.rs.depthTexture;const ac=r.autoClear;r.autoClear=false;r.setRenderTarget(hd);r.render(this.fxs,c);r.autoClear=ac}
-  if(u.uDof.value.z>.6){u.tC.value=hd.texture;pass(r,this.mLens,this.rd);hd=this.rd}
+  if(u.uDof.value.z>.6){u.tC.value=hd.texture;pass(r,this.mLens,this.rh);this.uHalf.value=this.rh.texture;pass(r,this.mLensC,this.rd);hd=this.rd}
   let src=hd;for(let i=0;i<this.bl.length;i++){const m=this.mDown.uniforms;m.tC.value=src.texture;m.px.value.set(1/src.width,1/src.height);m.first.value=i==0?1:0;pass(r,this.mDown,this.bl[i]);src=this.bl[i]}
   r.autoClear=false;for(let i=this.bl.length-1;i>0;i--){const m=this.mUp.uniforms;m.tC.value=this.bl[i].texture;m.px.value.set(1/this.bl[i].width,1/this.bl[i].height);pass(r,this.mUp,this.bl[i-1])}r.autoClear=true;
+  {const m=this.mExp.uniforms;m.tC.value=this.bl[5].texture;m.tP.value=this.e0.texture;m.key.value=this.exp.key;m.k.value=this.exp.k;pass(r,this.mExp,this.e1);[this.e0,this.e1]=[this.e1,this.e0];u.tExp.value=this.e0.texture}
   u.tC.value=hd.texture;u.tB.value=this.bl[0].texture;u.tL.value=this.bl[3].texture;pass(r,this.mTone,this.rl);const f=this.mFXAA.uniforms;f.tC.value=this.rl.texture;f.px.value.set(1/this.W,1/this.H);pass(r,this.mFXAA,null)}
 }

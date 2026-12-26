@@ -65,9 +65,9 @@ export class Satwa{
  update(dt,e){if(dt>.1)dt=.1;this.t+=dt;const t=this.t,p=e.pos,cam=e.cam.position,fw=e.cam.matrixWorld.elements,c={};for(const k in this.k)c[k]=0;const siang=1-e.night,W=this.W;this.e=e;
   for(const o of this.L){const K=this.k[o.k];if(!K)continue;const dx=o.x-p.x,dz=o.z-p.z,d=o.d=Math.hypot(dx,dz);let vis=true;
    switch(o.k){case'rusa':vis=this.rusa(o,dt,d,dx,dz);break;case'monyet':vis=this.monyet(o,dt,d,dx,dz);break;case'ayam':vis=this.ayam(o,dt,d,dx,dz);break;case'gagak':vis=this.gagak(o,dt,d,dx,dz);break;case'katak':vis=this.katak(o,dt,d,dx,dz);break;case'elang':vis=siang>.4&&e.rain<.4&&this.elang(o,dt,p);break;case'kupu':case'kupu2':vis=this.kupu(o,dt,p,siang>.5&&e.rain<.12);break;case'capung':vis=this.capung(o,dt,p,siang>.4&&e.rain<.12);break;case'dara':vis=this.dara(o,dt,p,siang>.45&&e.rain<.3);break}
-   if(!vis)continue;const cx=o.x-cam.x,cz=o.z-cam.z,cd=Math.hypot(cx,cz);if(cd>K.o.jauh||cd>9&&-(cx*fw[8]+cz*fw[10])<-4)continue;const i=c[o.k];if(i>=K.n)continue;c[o.k]++;
+   if(!vis)continue;const cx=o.x-cam.x,cz=o.z-cam.z,cd=Math.hypot(cx,cz);if(cd>K.o.jauh||cd>9&&-(cx*fw[8]+cz*fw[10])<-4)continue;const i=c[o.k];if(i>=K.n)continue;c[o.k]++;if(cd<(K.dk??1e9))K.dk=cd;
    _e.set(o.pit||0,o.yaw,o.rol||0);_q.setFromEuler(_e);if(o.nx!=null){_q2.setFromUnitVectors(_u,_w.set(o.nx,o.ny,o.nz));_q.premultiply(_q2)}_m.compose(_p.set(o.x,o.y,o.z),_q,_s.setScalar(o.s*(o.vs??1)));K.m.setMatrixAt(i,_m);K.a.setXYZW(i,...o.a);K.b.setXYZW(i,o.lk||0,o.f||0,o.h,o.w)}
-  for(const k in this.k){const K=this.k[k];K.m.count=c[k];K.m.visible=c[k]>0;if(c[k]){K.m.instanceMatrix.needsUpdate=K.a.needsUpdate=K.b.needsUpdate=true}}this.c=c}
+  for(const k in this.k){const K=this.k[k];K.m.count=c[k];K.m.visible=c[k]>0;if(K.bay??=K.m.castShadow)K.m.castShadow=K.dk<20;K.dk=1e9;if(c[k]){K.m.instanceMatrix.needsUpdate=K.a.needsUpdate=K.b.needsUpdate=true}}this.c=c}
  // sesama kawanan saling memberi ruang
  jarak(o,dt,r){for(const q of o.g.L){if(q==o||q.st=='hilang')continue;const x=o.x-q.x,z=o.z-q.z,d=Math.hypot(x,z);if(d<r&&d>1e-3){const k=(r-d)*Math.min(1,dt*3);o.x+=x/d*k;o.z+=z/d*k}}}
  frame(o,i,l){/* dua frame berurutan dan campurannya */const[,a,n]=this.k[o.k].v.k[i],f=((l%1)+1)%1*n,q=Math.floor(f);o.a[0]=a+q;o.a[1]=a+(q+1)%n;o.a[2]=f-q}
