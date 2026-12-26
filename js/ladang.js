@@ -20,7 +20,7 @@ export const GLSL_PETAK=`uniform highp sampler2D tPtk;
  /* xy: koordinat baris di petak, z: sudut guludan, w: jenis */
  vec4 ptk_(vec2 L){vec2 k=floor(L/vec2(23.,31.));vec4 t=texelFetch(tPtk,clamp(ivec2(k)+16,0,31),0);float w=t.r*3.14159265;vec2 q=L-(k+.5)*vec2(23.,31.),c=vec2(cos(w),sin(w));return vec4(dot(q,c),dot(q,vec2(-c.y,c.x)),w,t.g);}
  float tepi_(vec2 L){vec2 f=fract(L/vec2(23.,31.));f=min(f,1.-f)*vec2(23.,31.);return min(f.x,f.y);}
- float lad_(float a){return smoothstep(.22,.40,a)*(1.-smoothstep(.55,.70,a));}
+ /* alpha peta: melandai dari 0 di luar ladang ke .47 di dalamnya; tepi ladang di .235 */float lad_(vec4 p){return smoothstep(.17,.36,p.a)*(1.-smoothstep(.55,.70,p.a))*(1.-smoothstep(.375,.40,p.g));}
 `;
 // ---------- gambar daun (dibuat sekali di kanvas) ----------
 let DT=null;function daunTex(){if(DT)return DT;const S=256,c=document.createElement('canvas');c.width=c.height=S*2;const g=c.getContext('2d'),r=rng(41);
