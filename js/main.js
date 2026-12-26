@@ -64,7 +64,7 @@ const surf=(x,z)=>onBridge(x,z)||platY(x,z)!=null?'wood':props.ramai?.keras(x,z)
 function onBridge(x,z){const b=W.bridge;if(!b)return false;const dx=x-b.x,dz=z-b.z,u=dx*b.ux+dz*b.uz,v=-dx*b.uz+dz*b.ux;return Math.abs(u)<b.L+.3&&Math.abs(v)<b.w}
 // lantai bangunan
 function platY(x,z){let y=null;for(const b of props.plats){const dx=x-b.x,dz=z-b.z;if(dx*dx+dz*dz>36)continue;if(Math.abs(dx*b.c-dz*b.s)<b.hw&&Math.abs(dx*b.s+dz*b.c)<b.hd)y=y==null?b.y:Math.max(y,b.y)}return y}
-const ground=(x,z)=>{const h=W.h(x,z);if(onBridge(x,z))return Math.max(h,W.bridge.y+.04);const q=platY(x,z);return q==null?h:Math.max(h,q)};
+const ground=(x,z)=>{let h=W.h(x,z);if(props?.ramai?.gulud)h+=props.ramai.gulud(x,z);if(onBridge(x,z))return Math.max(h,W.bridge.y+.04);const q=platY(x,z);return q==null?h:Math.max(h,q)};
 const inRoof=(x,z,e=0)=>props.roofs.find(b=>{const dx=x-b.x,dz=z-b.z;return Math.abs(dx*b.c-dz*b.s)<b.hw+e&&Math.abs(dx*b.s+dz*b.c)<b.hd+e});
 
 // ---------- dinding tak terlihat ----------

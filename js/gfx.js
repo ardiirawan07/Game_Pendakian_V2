@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {view,rng,fbm,clamp,smooth,lerp} from './util.js';
 import {SIZE,N,FN,FSIZE} from './world.js';
-export const U={uFx:{value:new T.Vector4(1,1,1,1)},tH:{value:null},tFH:{value:null},tN:{value:null},tMask:{value:null},tTrail:{value:null},tPlz:{value:null},uPlz:{value:new T.Vector4(0,0,0,0)},uPlzR:{value:new T.Vector2(1,0)},tSun:{value:null},tNoise:{value:null},t3D:{value:null},
+export const U={uFx:{value:new T.Vector4(1,1,1,1)},tH:{value:null},tFH:{value:null},tN:{value:null},tMask:{value:null},tTrail:{value:null},tPtk:{value:null},tPlz:{value:null},uPlz:{value:new T.Vector4(0,0,0,0)},uPlzR:{value:new T.Vector2(1,0)},tSun:{value:null},tNoise:{value:null},t3D:{value:null},
  uSun:{value:new T.Vector3(0,1,0)},uSunCol:{value:new T.Color()},uTime:{value:0},uWind:{value:new T.Vector3(1,.35,.5)},uCam:{value:new T.Vector3()},uCloudSh:{value:.55},uWet:{value:0},uPlayer:{value:new T.Vector3()},
  tSky:{value:null},tAmb:{value:null},uGrass:{value:new T.Color()},uDry:{value:.4},uDark:{value:0},uNight:{value:0},
  /* cuaca & benturan */uRain:{value:0},uPud:{value:0},uDrift:{value:new T.Vector2()},uRoof:{value:new T.Vector4()},uRoofS:{value:new T.Vector2()},uHit:{value:new T.Vector4(0,0,-99,0)},uStepW:{value:[0,1,2,3].map(()=>new T.Vector3(0,0,-99))},uTen:{value:[0,1,2,3].map(()=>new T.Vector3(0,0,-1))},uJit:{value:0}};

@@ -4,10 +4,24 @@ import {patch} from './gfx.js';
 import {rng,lerp} from './util.js';
 import {Kit,box,pole,cyl,lathe,wave,MATS as X} from './build.js';
 const PI=Math.PI;
-export const PTK=[23,31];
-// pengacak yang sama dengan h21_ di shader tanah, supaya jenis tanaman cocok dengan warna petaknya
-const fr=v=>v-Math.floor(v),h21=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1137);const d=a*(b+33.33)+b*(a+33.33);a+=d;b+=d;return fr((a+b)*a)};
-export function petak(Lx,Ly){const a=Lx/PTK[0],b=Ly/PTK[1],k=h21(Math.floor(a)+7,Math.floor(b)+7),fa=fr(a),fb=fr(b);return{k,jenis:k<.12?0:k<.32?1:k<.78?2:3,tepi:Math.min(Math.min(fa,1-fa)*PTK[0],Math.min(fb,1-fb)*PTK[1])}}
+export const PTK=[23,31],JR=.82,TG=.17;const NP=32;
+const fr=v=>v-Math.floor(v),h21=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1137);const d=a*(b+33.33)+b*(a+33.33);a+=d;b+=d;return fr((a+b)*a)},st=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+// Tiap petak punya jenis tanaman dan arah guludan sendiri. Tabelnya dipakai bersama oleh shader tanah (tPtk) dan penempatan tanaman.
+export class Petak{constructor(){this.d=new Uint8Array(NP*NP*4);for(let j=0;j<NP;j++)for(let i=0;i<NP;i++){const k=h21(i-16+7,j-16+7);this.d[(j*NP+i)*4+1]=k<.12?20:k<.32?80:k<.78?145:220}}
+ no(a,b){return(Math.min(NP-1,Math.max(0,b+16))*NP+Math.min(NP-1,Math.max(0,a+16)))*4}
+ arah(a,b,w){this.d[this.no(a,b)]=Math.round(fr(w/Math.PI)*255)%256}
+ di(x,y){const a=Math.floor(x/PTK[0]),b=Math.floor(y/PTK[1]),q=this.no(a,b),w=this.d[q]/255*Math.PI,g=this.d[q+1],u=x-(a+.5)*PTK[0],v=y-(b+.5)*PTK[1],c=Math.cos(w),s=Math.sin(w),fa=fr(x/PTK[0]),fb=fr(y/PTK[1]);return{a,b,w,jenis:g<50?0:g<110?1:g<180?2:3,X:u*c+v*s,Y:-u*s+v*c,tepi:Math.min(Math.min(fa,1-fa)*PTK[0],Math.min(fb,1-fb)*PTK[1])}}
+ titik(a,b,w,X,Y){const c=Math.cos(w),s=Math.sin(w);return[(a+.5)*PTK[0]+X*c-Y*s,(b+.5)*PTK[1]+X*s+Y*c]}
+ sudut(a,b){return this.d[this.no(a,b)]/255*Math.PI}
+ tinggi(x,y){const q=this.di(x,y),g=q.X/JR,r=Math.abs(fr(g+.5)-.5)*2;return TG*(1-st(.26,1,r))*st(.75,1.25,q.tepi)}
+ tex(){const t=new T.DataTexture(this.d,NP,NP);t.magFilter=t.minFilter=T.NearestFilter;t.needsUpdate=true;return t}}
+export const GLSL_PETAK=`uniform highp sampler2D tPtk;
+ vec2 lk_(vec2 P){return vec2(uPlzR.x*(P.x-uPlz.x)-uPlzR.y*(P.y-uPlz.y),uPlzR.y*(P.x-uPlz.x)+uPlzR.x*(P.y-uPlz.y));}
+ /* xy: koordinat baris di petak, z: sudut guludan, w: jenis */
+ vec4 ptk_(vec2 L){vec2 k=floor(L/vec2(23.,31.));vec4 t=texelFetch(tPtk,clamp(ivec2(k)+16,0,31),0);float w=t.r*3.14159265;vec2 q=L-(k+.5)*vec2(23.,31.),c=vec2(cos(w),sin(w));return vec4(dot(q,c),dot(q,vec2(-c.y,c.x)),w,t.g);}
+ float tepi_(vec2 L){vec2 f=fract(L/vec2(23.,31.));f=min(f,1.-f)*vec2(23.,31.);return min(f.x,f.y);}
+ float lad_(float a){return smoothstep(.22,.40,a)*(1.-smoothstep(.55,.70,a));}
+`;
 // ---------- gambar daun (dibuat sekali di kanvas) ----------
 let DT=null;function daunTex(){if(DT)return DT;const S=256,c=document.createElement('canvas');c.width=c.height=S*2;const g=c.getContext('2d'),r=rng(41);
  const helai=(x,y,a,l,w,h,s,b,urat=6)=>{g.save();g.translate(x,y);g.rotate(a);const G=g.createLinearGradient(0,0,0,-l);G.addColorStop(0,`hsl(${h},${s}%,${b*.62}%)`);G.addColorStop(.6,`hsl(${h},${s}%,${b}%)`);G.addColorStop(1,`hsl(${h-6},${s}%,${b*1.18}%)`);g.fillStyle=G;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(w*.75,-l*.12,w*.72,-l*.70,0,-l);g.bezierCurveTo(-w*.72,-l*.70,-w*.75,-l*.12,0,0);g.fill();g.save();g.clip();/* separuh helai lebih gelap, lalu urat daun */g.fillStyle='rgba(0,20,0,.16)';g.fillRect(0,-l,w,l);g.strokeStyle=`hsla(${h-8},${s*.7}%,${b*1.55}%,.75)`;g.lineWidth=Math.max(1,w*.035);g.beginPath();g.moveTo(0,0);g.lineTo(0,-l);g.stroke();g.lineWidth*=.6;for(let i=1;i<urat;i++){const v=-l*i/urat;for(const e of[-1,1]){g.beginPath();g.moveTo(0,v);g.quadraticCurveTo(e*w*.28,v-l*.05,e*w*.6,v-l*.17);g.stroke()}}for(let i=0;i<w*l*.012;i++){g.fillStyle=r()<.5?'rgba(255,255,190,.10)':'rgba(0,25,0,.14)';g.fillRect((r()-.5)*w,-r()*l,2+r()*4,2+r()*4)}g.restore();g.restore()};
@@ -36,7 +50,7 @@ const kentangJ=()=>{const k=new Rumpun();for(let i=0;i<5;i++)k.daun(i*1.257+.2,.
 const kubisJ=()=>{const k=new Rumpun();for(let i=0;i<4;i++)k.daun(i*1.571,.36,.38,.42,.2,.0,.02,1,0,1);for(let i=0;i<3;i++)k.daun(i*2.09+.5,.24,.27,1.25,1.2,.03,.06,1,0,1);return k.geo()};
 export const bentukTanam=()=>[null,[bawang()],[kentang(),kentangJ()],[kubis(),kubisJ()]];
 // ---------- isi ladang ----------
-export function gubuk(){/* gubuk petani: panggung bambu, dinding anyaman, atap seng */const k=new Kit(),w=1.5,d=1.15;for(const a of[-1,1])for(const b of[-1,1]){k.add(X.bambu,pole(b>0?2.75:2.35,.05,a*3+b,8),a*w,-.35,b*d);k.walls.push({x:a*w,z:b*d,hw:.07,hd:.07,y0:-.3,h:2.4})}for(let i=0;i<11;i++)k.add(X.bambu,pole(3.1,.028,i,6),-1.55,.50,-1.0+i*.2,0,0,-PI/2);for(const b of[-1,1])k.add(X.bambu,pole(3.2,.045,b,7),-1.6,.42,b*d,0,0,-PI/2);k.add(X.tikar,box(1.5,.014,1.6,1.4),-.5,.55,0);k.add(X.gedek,box(3.0,1.0,.03,1),0,1.05,-d);k.add(X.gedek,box(.03,1.0,2.2,1),-w,1.05,0);X.zinc.side=T.DoubleSide;const g=wave(3.9,3.3);k.add(X.zinc,g,0,2.28,.05,-PI/2-.17);for(const a of[-1,0,1])k.add(X.bambu,pole(3.2,.03,a,6),a*1.4,1.95,-1.5,PI/2-.17);
+export function gubuk(){/* gubuk petani: panggung bambu, dinding anyaman, atap seng */const k=new Kit(),w=1.5,d=1.15;for(const a of[-1,1])for(const b of[-1,1]){k.add(X.bambu,pole(b>0?3.7:3.3,.05,a*3+b,8),a*w,-1.3,b*d);k.walls.push({x:a*w,z:b*d,hw:.07,hd:.07,y0:-.3,h:2.4})}for(let i=0;i<11;i++)k.add(X.bambu,pole(3.1,.028,i,6),-1.55,.50,-1.0+i*.2,0,0,-PI/2);for(const b of[-1,1])k.add(X.bambu,pole(3.2,.045,b,7),-1.6,.42,b*d,0,0,-PI/2);k.add(X.tikar,box(1.5,.014,1.6,1.4),-.5,.55,0);k.add(X.gedek,box(3.0,1.0,.03,1),0,1.05,-d);k.add(X.gedek,box(.03,1.0,2.2,1),-w,1.05,0);X.zinc.side=T.DoubleSide;const g=wave(3.9,3.3);k.add(X.zinc,g,0,2.28,.05,-PI/2-.17);for(const a of[-1,0,1])k.add(X.bambu,pole(3.2,.03,a,6),a*1.4,1.95,-1.5,PI/2-.17);
  k.walls.push({x:0,z:-.1,hw:1.5,hd:1.0,y0:0,h:.55,low:1});for(const x of[-.5,.4,1.1])k.spot('sit',x,.85,0,0,.55,0,.65);karung(k,1.05,.54,-.55,2);return k}
 function karung(k,x,y,z,n,c=0xd9d2ba){for(let i=0;i<n;i++){const g=new T.SphereGeometry(1,12,9),p=g.attributes.position;for(let j=0;j<p.count;j++){const a=p.getX(j),b=p.getY(j),e=p.getZ(j),f=v=>Math.sign(v)*Math.abs(v)**.7;p.setXYZ(j,f(a)*.21*(1+.06*Math.sin(b*9)),f(b)*.36+(b>.9?.07:0),f(e)*.17)}g.computeVertexNormals();k.add(X.terpal,g,x+(i%3)*.40,y+.35,z+Math.floor(i/3)*.36,.06*(i%2),i*.7,.05*(i%3-1),i%4==3?0xc9b48a:c)}}
 export function panen(r){/* karung kentang, keranjang bambu, dan cangkul */const k=new Kit();karung(k,-.5,0,0,5);for(const[x,z]of[[1.0,.1],[1.15,.75]]){k.add(X.gedek,lathe([[0,0],[.20,0],[.29,.30],[.31,.31],[.27,.29],[.19,.03]],14),x,0,z);for(let i=0;i<13;i++){const g=new T.SphereGeometry(.055+r()*.02,7,5);g.scale(1.25,.85,1);k.add(X.warna,g,x+(r()-.5)*.36,.26+r()*.06,z+(r()-.5)*.36,r()*3,r()*3,0,[0xb8925a,0xa9824c,0xc4a068][i%3])}}k.add(X.dark,cyl(.017,.02,1.35,7),.15,.60,.62,.42,.3);k.add(X.besi??X.dark,box(.17,.24,.02),.23,.04,.90,-.5,.3);k.walls.push({x:0,z:.2,hw:.8,hd:.45,y0:0,h:.7,low:1});return k}
