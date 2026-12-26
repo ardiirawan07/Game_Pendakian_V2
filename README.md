@@ -72,6 +72,14 @@ dan game selalu tampil horizontal walau HP dipegang tegak.
 
 ## Flora dan fauna
 
+- **Pendaki** (`js/hiker.js`, `js/orang.js`): wajah dan tangan dari MakeHuman dengan rahang, kedipan, dan jari yang bergerak;
+  pakaian dan ransel dibentuk lewat kode. Teman di room memakai bentuk yang sama dalam 4 tingkat detail (`js/crowd.js`).
+- **Baju dan jas hujan** (`js/baju.js`): lima model baju (jaket gunung, bulu angsa, flanel, fleece, kaus) dan jas hujan
+  kelelawar (tombol J) yang menutup ransel, berkibar tertiup angin, dan menahan dingin saat hujan. Terlihat juga oleh teman di room.
+- **Keramaian basecamp** (`js/pasar.js`, `js/warga.js`, `js/kendaraan.js`): lima pedagang, pembeli, orang nongkrong, tukang parkir,
+  serta parkiran motor dan mobil. Semua orang digambar sekaligus lewat `Crowd`, dan semua kendaraan jadi satu gambar.
+- **Kampung basecamp** (`js/desa.js`): paving, lahan parkir dan jalan aspal keluar gunung, taman dengan meja berpayung dan saung,
+  serta rumah warga berwarna. Paving dan aspal digambar di shader medan (`js/terrain.js`) dari satu peta jarak kecil.
 - **Satwa** (`js/satwa.js`): rusa di sabana, monyet, ayam hutan, gagak, elang, kawanan burung kecil, kupu-kupu, capung di
   dekat air, dan katak saat basah atau malam. Mereka merumput, menoleh ke pendaki, lalu kabur kalau didekati atau kamu
   berlari, dan muncul lagi di tempat lain. Gerakannya hanya di layar masing-masing, tidak disamakan antar pemain di room.
@@ -101,6 +109,7 @@ Resolusi render dibatasi per kualitas (`px`) dan turun otomatis bila fps rendah.
 ## Aset pihak ketiga
 
 - Tekstur dan model hasil scan: Poly Haven, lisensi CC0.
+- Wajah, rambut, dan tangan pendaki: MakeHuman, lisensi CC0 (`assets/KREDIT.md`).
 - Satwa, anggrek, dan pisang: berbagai pembuat, lisensi CC BY 4.0 (`assets/KREDIT.md`).
 - three.js: lisensi MIT (`lib/LICENSE`).
 - Font Archivo: SIL Open Font License.

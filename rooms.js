@@ -16,11 +16,11 @@ export function rooms(){const RM=new Map;let conns=0;
  function join(c,m){if(c.room)return;const err=s=>c.send(txt({t:'err',s}));let r;
   if(m.create){const k=m.create;if(!MT.includes(k.m))return err('Gunung tidak dikenal');if(RM.size>=60)return err('Server sedang penuh. Coba lagi nanti.');let code;do code=Array.from({length:5},()=>AB[crypto.randomInt(AB.length)]).join('');while(RM.has(code));const time=[2.5,5.75,13].includes(k.time)?k.time:5.75;r={code,rid:crypto.randomBytes(6).toString('hex'),m:k.m,time,s0:0,zz:0,pub:!!k.pub,t0:Date.now(),cs:new Map,host:0,ban:new Set,n:0};RM.set(code,r)}
   else{r=RM.get(String(m.room||'').toUpperCase());if(!r)return err('Room tidak ditemukan. Periksa lagi kodenya.');if(r.cs.size>=MAX)return err(`Room sudah penuh (${MAX} orang).`);if(r.ban.has(c.ip+m.cid))return err('Kamu dikeluarkan dari room ini.')}
-  let id=1;while(r.cs.has(id))id++;Object.assign(c,{id,room:r,cid:String(m.cid||'').slice(0,40),name:clean(m.name,16)||'Pendaki '+id,sex:m.sex?1:0,col:Math.max(0,Math.min(9,m.col|0)),st:null,tenda:null,zz:false,hear:new Map});r.cs.set(id,c);r.empty=0;if(!r.host)r.host=id;
+  let id=1;while(r.cs.has(id))id++;Object.assign(c,{id,room:r,cid:String(m.cid||'').slice(0,40),name:clean(m.name,16)||'Pendaki '+id,sex:m.sex?1:0,col:Math.max(0,Math.min(49,m.col|0)),st:null,tenda:null,zz:false,hear:new Map});r.cs.set(id,c);r.empty=0;if(!r.host)r.host=id;
   c.send(txt({t:'ok',id,code:r.code,rid:r.rid,m:r.m,time:r.time,s0:r.s0,el:el(r),host:r.host,max:MAX,ps:[...r.cs.values()].filter(q=>q!=c).map(pub)}));all(r,{t:'add',p:pub(c)},c)}
  function text(c,s){let m;try{m=JSON.parse(s)}catch{return c.close()}if(!m||typeof m!='object')return;if(m.t=='join')return join(c,m);const r=c.room;if(!r)return;
   if(m.t=='chat'){const n=Date.now();c.ch=(c.ch||[]).filter(t=>n-t<8000);const s=clean(m.s,160);if(!s)return;if(c.ch.length>=6)return c.send(txt({t:'slow'}));c.ch.push(n);all(r,{t:'chat',id:c.id,s})}
-  else if(m.t=='me'){c.name=clean(m.name,16)||c.name;c.sex=m.sex?1:0;c.col=Math.max(0,Math.min(9,m.col|0));all(r,{t:'add',p:pub(c)},c)}
+  else if(m.t=='me'){c.name=clean(m.name,16)||c.name;c.sex=m.sex?1:0;c.col=Math.max(0,Math.min(49,m.col|0));all(r,{t:'add',p:pub(c)},c)}
   else if(m.t=='kick'&&r.host==c.id){const q=r.cs.get(m.id);if(q&&q!=c){r.ban.add(q.ip+q.cid);q.send(txt({t:'err',s:'Kamu dikeluarkan dari room ini.',out:1}));leave(q);q.close()}}
   else if(m.t=='tenda'){const d=m.d,ok=d&&[d.x,d.z,d.yaw].every(Number.isFinite)&&Math.abs(d.x)<2000&&Math.abs(d.z)<2000;c.tenda=ok?{x:d.x,z:d.z,yaw:d.yaw,l:d.l?1:0}:null;all(r,{t:'tenda',id:c.id,d:c.tenda},c)}
   else if(m.t=='zz'){c.zz=!!m.on;tidur(r)}

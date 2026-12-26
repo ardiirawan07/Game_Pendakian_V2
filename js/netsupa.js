@@ -53,7 +53,7 @@ export class NetSupa{
    /* room kosong hanya bisa dihidupkan lagi oleh orang yang baru saja ada di dalamnya */if(!L.length&&!this.periksaR(ku)){this.close();throw new Error('Room tidak ditemukan. Periksa lagi kodenya, dan pastikan masih ada orang di dalamnya.')}
    if(this.sal.P.size>=MAX){this.close();throw new Error(`Room sudah penuh (${MAX} orang).`)}R=L.length?L.map(q=>q.R).sort((a,b)=>b.v-a.v||a.t0-b.t0)[0]:ku;R={...R};if((ambil('jp.larang')||[]).includes(R.rid)){this.close();throw new Error('Kamu dikeluarkan dari room ini.')}
    this.off=Date.now()-R.t0-performance.now();this.j=null}
-  this.R=R;this.code=kode;this.rid=R.rid;this.m=R.m;this.max=MAX;this.me={n:bersih(m.name,16),s:m.sex?1:0,c:angka(m.col|0,0,9,0),cid:bersih(m.cid,40),d:null,z:0};this.main=false;this.salinR();
+  this.R=R;this.code=kode;this.rid=R.rid;this.m=R.m;this.max=MAX;this.me={n:bersih(m.name,16),s:m.sex?1:0,c:angka(m.col|0,0,49,0),cid:bersih(m.cid,40),d:null,z:0};this.main=false;this.salinR();
   /* nomor urut masuk menentukan ketua; jam komputer tiap orang bisa berbeda, jadi jam room dicocokkan saat ketua menjawab */this.cocok=!L_(this.sal);if(this.j==null)this.j=Math.max(0,...[...this.sal.ada.values()].map(q=>Number.isFinite(q.j)?q.j:0))+1;
   this.on=true;this.catat(true);this.hadir();this.tik=detak(()=>this.rawat(),1000);this.ingat();
   return{t:'ok',id:this.id,code:kode,rid:R.rid,m:R.m,time:R.time,s0:R.s0,host:this.hid,max:MAX,ps:[...this.ps.values()]}}
@@ -68,7 +68,7 @@ export class NetSupa{
  catat(kini,tambah=0){/* Supabase membatasi 5 catatan per 30 detik */clearTimeout(this.trT);const n=performance.now();this.trk=this.trk.filter(t=>n-t<31000);const w=this.trk.length>=5?31050-(n-this.trk[0]):kini?0:450+tambah;const f=()=>{if(!this.on||!this.sal?.hidup)return;this.trk.push(performance.now());this.sal.catat({...this.me,j:this.j,R:this.R})};w?this.trT=setTimeout(f,w):f()}
  hadir(){const A=this.sal.ada,kini=performance.now();/* pemain yang memperkenalkan diri lewat pesan, sebelum daftar hadir sampai */for(const[u,k]of this.kenal)if(A.has(u)||kini-k.t>15000)this.kenal.delete(u);else A.set(u,k.q);
   for(const[u,q]of A){if(u==this.u||!/^[A-Z0-9]{8}$/.test(u)||this.larang.has(q.cid)||this.tamat.has(u))continue;let o=this.O.get(u);const nw=!o;if(nw){if(this.O.size>=MAX-1)continue;let id=1;const pakai=new Set([this.id,...[...this.O.values()].map(x=>x.id)]);while(pakai.has(id))id++;this.O.set(u,o={u,id,coba:0,sejak:kini,lag:0,base:null});}
-   o.pergi=0;o.j=Number.isFinite(q.j)?q.j:1e12;o.cid=q.cid;o.zv=q.z|0;const p={id:o.id,name:bersih(q.n,16)||'Pendaki '+o.id,sex:q.s?1:0,col:angka(q.c|0,0,9,0),tenda:this.tenda(q.d)},l=this.ps.get(o.id);this.ps.set(o.id,p);if(nw||l.name!=p.name||l.sex!=p.sex||l.col!=p.col)this.h.add?.(p,nw&&this.siap);
+   o.pergi=0;o.j=Number.isFinite(q.j)?q.j:1e12;o.cid=q.cid;o.zv=q.z|0;const p={id:o.id,name:bersih(q.n,16)||'Pendaki '+o.id,sex:q.s?1:0,col:angka(q.c|0,0,49,0),tenda:this.tenda(q.d)},l=this.ps.get(o.id);this.ps.set(o.id,p);if(nw||l.name!=p.name||l.sex!=p.sex||l.col!=p.col)this.h.add?.(p,nw&&this.siap);
    if(this.periksaR(q.R)&&q.R.rid==this.R.rid&&q.R.v>this.R.v)this.pagi(q.R)}
   for(const o of this.O.values())if(!A.has(o.u)&&!o.pergi)o.pergi=kini;
   this.siap=true;this.ketua();this.jodoh();this.hitungTidur()}
@@ -89,7 +89,7 @@ export class NetSupa{
   else if(d.k=='keluar'&&o.id==this.hid){if(d.to==this.u){const L=(ambil('jp.larang')||[]).slice(-20);L.push(this.rid);simpan('jp.larang',L);this.close();simpan('jp.room',null);this.h.out?.('Kamu dikeluarkan dari room ini.')}else{this.tamat.add(d.to);const q=this.O.get(d.to);if(q){if(q.cid)this.larang.add(q.cid);this.buang(q)}}}}
  json(m){if(!this.on)return;
   if(m.t=='chat'){const n=Date.now(),s=bersih(m.s,160);this.chT=this.chT.filter(t=>n-t<8000);if(!s)return;if(this.chT.length>=6)return this.h.slow?.();this.chT.push(n);this.sal.siar({k:'chat',u:this.u,s});this.h.chat?.(this.id,s)}
-  else if(m.t=='me'){const a=this.me,n=bersih(m.name,16),s=m.sex?1:0,c=angka(m.col|0,0,9,0);if(a.n!=n||a.s!=s||a.c!=c){Object.assign(a,{n,s,c});this.catat()}}
+  else if(m.t=='me'){const a=this.me,n=bersih(m.name,16),s=m.sex?1:0,c=angka(m.col|0,0,49,0);if(a.n!=n||a.s!=s||a.c!=c){Object.assign(a,{n,s,c});this.catat()}}
   else if(m.t=='tenda'){const d=this.tenda(m.d);if(JSON.stringify(d)!=JSON.stringify(this.me.d)){this.me.d=d;this.catat()}}
   else if(m.t=='zz'){this.me.z=m.on?this.R.v+1:0;this.catat(false,Math.random()*this.O.size*330);this.hitungTidur()}
   else if(m.t=='kick'&&this.host){const o=[...this.O.values()].find(o=>o.id==m.id);if(o){this.tamat.add(o.u);this.sal.siar({k:'keluar',u:this.u,to:o.u});if(o.cid)this.larang.add(o.cid);this.buang(o)}}}

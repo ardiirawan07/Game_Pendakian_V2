@@ -2,10 +2,11 @@
 import * as T from 'three';
 import {U,COMMON,patch,BUMP} from './gfx.js';
 import {rng,noise,clamp,lerp,smooth} from './util.js';
-import {Hiker,PAL,flagTex} from './hiker.js';
+import {Hiker,PAL,outfit,flagTex} from './hiker.js';
 import {buildMats,gapura,basecamp,pos,camp,lowTrunk,Kit,pole,box,MATS} from './build.js';
 import {mataAir} from './air.js';
 import {stamp,makePuddles,rockSpots} from './nature.js';
+import {ramaikan} from './pasar.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 function woodTex(){const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d'),d=g.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const w=noise(x*.004,y*.03)*3,v=.5+.5*Math.sin((y*.09+w+noise(x*.01,y*.01)*6)*2.2),f=noise(x*.02,y*.7)*.5+noise(x*.05,y*1.7)*.3,q=lerp(.62,1,v*.45+.4)+f*.22-(noise(x*.012,y*.22+9)>.62?.35:0);const i=(y*512+x)*4;d.data[i]=128*q;d.data[i+1]=108*q;d.data[i+2]=86*q;d.data[i+3]=255}g.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
 let M_=null;function mats(A){if(M_)return M_;const w=woodTex(),mk=(o,k,x={})=>patch(new T.MeshStandardMaterial(o),{key:'p'+k,...x});
@@ -34,8 +35,7 @@ export function buildProps(W,A,veg,gfx){mats(A);const G=new T.Group(),M=W.M,tr=W
  for(const p of W.pos){const i=p.i,m=Math.round(W.mdpl(p.y)/1)*1;zones.push([p.x,p.z,p.type=='camp'?9:p.type=='base'?10:4]);
   if(p.type=='base'){const[x,z,y]=side(i+9,0);const g=gapura(M.id,(l,w,h,o)=>board(l,w,h,A,o),p.name,[['SELAMAT DATANG',.8],[`GUNUNG ${M.name.toUpperCase()}`,1.7],[`${p.name.toUpperCase()}  ${M.summit.toLocaleString('id-ID')} MDPL`,.8]]);const d9=dir(i+9);for(const s of[-1,1]){const q=side(i+9,s*4.6);zones.push([q[0],q[1],2.9])}zones.push([x,z,3]);O.gate=[x,z];
    const h=basecamp((l,w,h_,o)=>board(l,w,h_,A,o),p.name),q=side(i+1,-9);reg(h,q[0],q[1],q[2]+Math.PI/2,4);{const[x,z,y]=side(i+9,0);reg(g,x,z,y,5)}zones.push([q[0],q[1],6.4]);O.hut=[q[0],q[1]];O.base=p;const u=dir(i+1);stamp(W,q[0],q[1],3.2,0,u[0],u[1],1.6);stamp(W,q[0]-u[1]*4.6,q[1]+u[0]*4.6,1.3,0,u[0],u[1],1);
-   {const[lx,lz]=h.world(...h.loket);O.inter.push({x:lx,z:lz,r:1.7,type:'loket'});const[wx,wz]=h.world(...h.warung);O.inter.push({x:wx,z:wz,r:1.5,type:'warung',idx:p.idx});const n=new Hiker(PAL[2],true),[nx,nz]=h.world(-1.95,-.72);n.noPole=n.noGear=true;n.setPack(false);n.pos.set(nx,h.obj.position.y+.35,nz);n.yaw=q[2]+Math.PI/2;n.idle=1;n.keeper=1;G.add(n.root);O.npc.push(n)}
-   for(let k=0;k<2;k++){const n=new Hiker(PAL[(k+1)%4],k==1);const s=side(i+4,k?3.4:2.4);n.pos.set(s[0]+k*.4,W.h(s[0]+k*.4,s[1]),s[1]);n.yaw=k?s[2]+2.1:s[2]-.8;n.idle=1;n.noPole=k==1;G.add(n.root);O.npc.push(n)}
+   {const[lx,lz]=h.world(...h.loket);O.inter.push({x:lx,z:lz,r:1.7,type:'loket'});const[wx,wz]=h.world(...h.warung);O.inter.push({x:wx,z:wz,r:1.5,type:'warung',idx:p.idx});const[nx,nz]=h.world(-1.95,-.72);ramaikan({W,O,A,G,reg,zones,stamp:(...q)=>stamp(...q),flats,p,u}).loket=[nx,nz,q[2]+Math.PI/2];{const[wx,wz]=O.ramai.lapak.world(-4.5,1.75);O.inter.push({x:wx,z:wz,r:1.6,type:'warung',idx:90})}}
    O.inter.push({x:p.x,z:p.z,r:6,type:'base'})}
   else if(p.type=='top'){let Y=0,bs=1e9;for(let k=0;k<32;k++){const y=k/32*6.2832,sx=-Math.sin(y),sz=-Math.cos(y);let e=-9;for(let r=10;r<420;r*=1.22)e=Math.max(e,(W.h(p.x+sx*r,p.z+sz*r)-p.y-1.4)/r);e-=.3*Math.sin(y);if(e<bs){bs=e;Y=y}}O.topYaw=Y;const cy=Math.cos(Y),sy=Math.sin(Y),X=(a,b)=>p.x+a*cy+b*sy,Z=(a,b)=>p.z-a*sy+b*cy;O.topAt=(a,b)=>[X(a,b),Z(a,b)];const f=flag();at(f,X(1.6,-1.2),Z(1.6,-1.2),Y,-.05);O.flag=f;const b=board([[`PUNCAK ${M.name.toUpperCase()}`,1.5],[`${M.summit.toLocaleString('id-ID')} MDPL`,1.6]],1.35,.62,A,{bg:'#8f1d17',back:1});const g=new T.Group();b.position.set(0,1.18,.06);g.add(b,mesh(post(1.6,.055),M_.bark,0,-.15,0));at(g,X(-1.2,-1.6),Z(-1.2,-1.6),Y+.25);O.topSign=g;for(let k=0;k<5;k++){const r=mesh(A.rocks[k].hi,A.rockMat);const s=.16+k*.05;r.scale.setScalar(s);r.position.set(X(1.6,-1.2)+Math.cos(k*1.3)*.35,W.h(X(1.6,-1.2),Z(1.6,-1.2))+.04,Z(1.6,-1.2)+Math.sin(k*1.3)*.35);G.add(r)}O.inter.push({x:p.x,z:p.z,r:7,type:'top'})}
   else{const s=side(i,2.7);at(sign([[p.name.toUpperCase(),1.35],[`${m.toLocaleString('id-ID')} MDPL`,1],[`PUNCAK ${((W.length-p.d)/W.length*M.km/2).toFixed(1).replace('.',',')} KM`,.8]],A),s[0],s[1],s[2]+.45);
@@ -60,7 +60,7 @@ export function buildProps(W,A,veg,gfx){mats(A);const G=new T.Group(),M=W.M,tr=W
  // sampah yang bisa dipungut
  {const r=rng(M.seed+3),tm=[new T.MeshPhysicalMaterial({color:0x9fd0e0,roughness:.12,transparent:true,opacity:.65}),new T.MeshStandardMaterial({color:0xd8b01c,roughness:.35,metalness:.3}),new T.MeshStandardMaterial({color:0xc02a1c,roughness:.4})];for(let k=0;k<14;k++){const i=(.04+.9*(k+r()*.6)/14)*tr.length|0,s=side(i,(r()<.5?-1:1)*(1.2+r()*.8));const o=mesh(k%3==0?new T.LatheGeometry([[0,0],[.030,.004],[.034,.02],[.034,.05],[.031,.06],[.034,.07],[.034,.12],[.030,.145],[.014,.175],[.013,.18],[.016,.182],[.016,.2],[0,.2]].map(q=>new T.Vector2(q[0],q[1]-.1)),14):new T.PlaneGeometry(.17,.12,5,4),tm[k%3]);if(k%3){const p=o.geometry.attributes.position;for(let q=0;q<p.count;q++)p.setZ(q,noise(p.getX(q)*22+k,p.getY(q)*22)*.035);o.geometry.computeVertexNormals();o.material.side=T.DoubleSide}at(o,s[0],s[1],r()*6,.05);o.rotation.x=k%3?-Math.PI/2+.2:Math.PI/2;O.trash.push(o);O.inter.push({x:s[0],z:s[1],r:1.9,type:'trash',o})}}
  // pendaki lain di jalur
- for(let k=0;k<4;k++){const n=new Hiker(PAL[(k+1)%4],k%2==1);n.walk={i:(.12+k*.22)*tr.length,d:k%2?1:-1,v:1.05+k*.13,off:k%2?.55:-.55,said:0};G.add(n.root);O.npc.push(n)}
+ for(let k=0;k<4;k++){const n=new Hiker(outfit([10,24,31,42][k],k%2==1),k%2==1);n.walk={i:(.12+k*.22)*tr.length,d:k%2?1:-1,v:1.05+k*.13,off:k%2?.55:-.55,said:0};G.add(n.root);O.npc.push(n)}
  W.block=(x,z)=>{if(W.tenda)for(const q of W.tenda)if((q.x-x)**2+(q.z-z)**2<4.4)return true;for(const q of zones)if((q[0]-x)**2+(q[1]-z)**2<q[2]*q[2])return true;if(W.bridge&&Math.hypot(W.bridge.x-x,W.bridge.z-z)<6)return true;return false};
  for(const[o,dy]of put_)o.position.y=W.h(o.position.x,o.position.z)+dy;
  O.rockAt=rockSpots(W,O);makePuddles(W,O);

@@ -19,7 +19,8 @@ export class Terrain{
   const m=patch(new T.MeshStandardMaterial({roughness:.95,metalness:0}),{key:'terrain',uniforms:{tA:{value:layers.A},tB:{value:layers.B}},
    vpars:`attribute vec4 aNode;const float GN=${n.toFixed(1)};`,
    vert:`{vec2 gp=position.xz;vec2 w=aNode.xy+gp*aNode.z;float dd=distance(w,uCam.xz),k=clamp((dd-aNode.w*.72)/(aNode.w*.25),0.,1.);gp-=fract(gp*GN*.5)*2./GN*k;w=aNode.xy+gp*aNode.z;transformed=vec3(w.x,ht(w),w.y);}`,
-   fpars:/*glsl*/`uniform highp sampler2DArray tA,tB;
+   fpars:/*glsl*/`uniform highp sampler2DArray tA,tB;uniform sampler2D tPlz;uniform vec4 uPlz;uniform vec2 uPlzR;
+    float h21_(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
     vec3 gN;float gR;float gFl;
     struct L6{vec4 a;vec2 n;};
     void sam(int i,vec2 uv,vec2 dx,vec2 dy,float fk,out vec4 a,out vec2 n){a=textureGrad(tA,vec3(uv,i),dx,dy);n=fk>.74?vec2(0.):textureGrad(tB,vec3(uv,i),dx,dy).xy*2.-1.;n.y=-n.y;if(fk<.02)return;
@@ -55,6 +56,18 @@ export class Terrain{
     vec3 alb=ca.rgb*(.72+.56*nB.b);alb*=mix(1.,.62+.76*ca.a,.55*(1.-fk));
     ${W.M.lake?`{vec2 lq=P-vec2(${W.M.lake.x.toFixed(1)},${W.M.lake.z.toFixed(1)});float wt2=smoothstep(${(W.M.lake.y+1.1).toFixed(1)},${(W.M.lake.y+.15).toFixed(1)},vWPos.y)*step(length(lq),${(W.M.lake.r*1.8).toFixed(1)});alb*=mix(1.,.45,wt2);gR=mix(gR,.35,wt2);}`:''}
     {float rut=smoothstep(.75,.1,td+(nC.g-.5)*.4),ed=smoothstep(.45,.0,abs(td-tw_-.12));alb*=1.-(.20*rut*wt+.22*ed*(1.-ws))*nw*smoothstep(160.,30.,cd);alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.12,.95,.76),.35*smoothstep(1.7,.7,td)*(1.-wt)*nw);}
+    /* pelataran basecamp: paving bata dan aspal. tPlz: R = jarak tepi paving, G = jarak tepi aspal, B = garis putus marka jalan */
+    float keras=0.;if(uPlz.z>0.){vec2 pq=(P-uPlz.xy)/uPlz.z+.5;if(pq.x>0.&&pq.y>0.&&pq.x<1.&&pq.y<1.){vec4 pz=textureLod(tPlz,pq,0.);float pv=(pz.r-.5)*6.,as=(pz.g-.5)*8.;vec2 L=vec2(uPlzR.x*(P.x-uPlz.x)-uPlzR.y*(P.y-uPlz.y),uPlzR.y*(P.x-uPlz.x)+uPlzR.x*(P.y-uPlz.y));float fw=max(length(dx)+length(dy),1e-4)*.7,rg=(nC.g-.5);
+     float ka=smoothstep(-fw,fw,as+rg*.10+(nA.g-.5)*.12),kp=smoothstep(-fw,fw,pv)*(1.-ka);
+     if(kp>.01){vec2 b=L/.105,i=floor(b),f=b-i;float r=mod(i.x-i.y,4.);vec2 o=i,e;if(r<1.5){if(r>.5){o.x-=1.;f.x+=1.;}e=vec2(min(f.x,2.-f.x),min(f.y,1.-f.y));}else{if(r<2.5){o.y-=1.;f.y+=1.;}e=vec2(min(f.x,1.-f.x),min(f.y,2.-f.y));}float hs=h21_(o),px=fw/.105,lod=smoothstep(.55,.12,px),ed=min(e.x,e.y),nat=smoothstep(.03+px*.5,.10+px*.5,ed);
+      vec2 zn=abs(fract(L/vec2(4.2,4.2))-.5);float bd=smoothstep(.462-fw*.2,.466+fw*.2,max(zn.x,zn.y));vec3 pc=mix(vec3(.205,.190,.175),vec3(.225,.105,.075),bd);pc*=mix(1.,.74+.52*hs,lod*.8+.1);pc*=.80+.42*nC.r;pc=mix(pc,pc*vec3(.62,.72,.45),smoothstep(.55,.78,nA.b*.6+nC.b*.5)*.55);vec3 jt=mix(vec3(.055,.050,.040),vec3(.060,.075,.028),smoothstep(.45,.62,nA.r));pc=mix(mix(pc,jt,.16),mix(jt,pc,nat),lod);
+      float kn=smoothstep(.17+fw,.17-fw,pv);pc=mix(pc,vec3(.30,.29,.27)*(.75+.5*nC.g)*mix(1.,smoothstep(.0,.05,abs(fract((L.x+L.y)*.9)-.5)*1.1),lod),kn);
+      vec2 tn=vec2(0.);if(e.x<e.y)tn.x=(f.x<(r<1.5?1.:.5)?-1.:1.)*(1.-smoothstep(.0,.16,e.x));else tn.y=(f.y<(r<1.5?.5:1.)?-1.:1.)*(1.-smoothstep(.0,.16,e.y));tn+=(vec2(hs,fract(hs*7.3))-.5)*.10;tn*=.55*lod*(1.-kn);vec3 pn=normalize(gn+vec3(uPlzR.x*tn.x+uPlzR.y*tn.y,0.,-uPlzR.y*tn.x+uPlzR.x*tn.y));
+      float kot=smoothstep(.35,.75,nB.r*.5+nC.r*.6)*.40;pc=mix(pc,alb,kot*.55);alb=mix(alb,pc,kp);gN=normalize(mix(gN,pn,kp));gR=mix(gR,.80+.12*nC.g,kp);}
+     if(ka>.01){/* tiga putaran berbeda supaya ulangan noise tidak membentuk kotak-kotak */mat2 r1=mat2(.80,.60,-.60,.80),r2=mat2(.28,.96,-.96,.28);vec4 n1=mix(textureLod(tNoise,r1*P*.43,clamp(log2(fw*110.),0.,6.)),textureLod(tNoise,r2*P*.71,clamp(log2(fw*180.),0.,6.)),.5);float gr=mix(h21_(floor(P*85.)),h21_(floor(r1*P*55.)),.5),gl=smoothstep(.012,.004,fw);vec4 n2=vec4(mix(.5,gr,gl),.5,mix(.5,h21_(floor(r2*P*70.)),gl),.5);float but=(n2.r-.5)*.75+(n1.b-.5)*.35;vec3 ac=vec3(.050,.050,.052)*(1.+but)*(.82+.45*nA.r);/* tambalan dan retak */float tb=smoothstep(.60,.63,nB.g*.55+nA.b*.55);ac*=mix(1.,.72,tb);float rk=abs(nC.r-.5+(n1.g-.5)*.22);ac*=1.-.55*smoothstep(.012+fw*.3,.004,rk)*smoothstep(.45,.6,nA.g)*smoothstep(.12,.03,fw);
+      ac=mix(ac,vec3(.17,.14,.105),smoothstep(.85,.0,as+rg*.7)*.55+smoothstep(.62,.8,nA.a)*.18);if(pz.b>.15){float us=smoothstep(.36,.60,n1.r*.7+n2.r*.3);float mk_=smoothstep(.055+fw,.055,abs(as-.28))+smoothstep(.06+fw,.06,2.6-as)*smoothstep(.60,.66,pz.b);ac=mix(ac,vec3(.50,.49,.45),clamp(mk_,0.,1.)*(.35+.5*us)*smoothstep(.35,.06,fw));}
+      alb=mix(alb,ac,ka);gN=normalize(mix(gN,normalize(gn+vec3(n2.r-.5,0.,n2.g-.5)*.30*smoothstep(.05,.01,fw)),ka));gR=mix(gR,.86-.10*n1.r,ka);}
+     keras=max(ka,kp);}}
     float pf=pud(P);float wet=uWet*(.55+.45*nA.r);wet=max(wet,uPud*smoothstep(-.55,.0,pf));if(roofIn(P,-.3))wet*=.1;alb*=1.-.56*wet;alb*=1.-.28*smoothstep(-.25,.05,pf);gR=mix(gR,mix(.36,.17,smoothstep(.42,.62,nA.r)*uWet),wet*(1.-sl*1.4));diffuseColor.rgb=alb;`,
     roughnessmap_fragment:'float roughnessFactor=clamp(gR,.05,1.);',normal_fragment_maps:'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);'}});
   m.side=T.FrontSide;this.mesh=new T.Mesh(g,m);this.mesh.frustumCulled=false;this.mesh.receiveShadow=true;this.mesh.renderOrder=2;this.mesh.castShadow=false;this.geo=g;this.fr=new T.Frustum();this.pm=new T.Matrix4();this.box=new T.Box3();this.k=2.3}

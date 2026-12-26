@@ -86,11 +86,11 @@ const tutupL=[[0,C(.27,1.0,.1),UP,0,0,0],[1.0,C(.2,1.15,.2),UP,0,.6,1],[1.38,{t:
 const KOSONG=[[0,C(.27,1.0,.1),UP,0,0,0]],pegangR=[[0,PEGANG,UP,0,1,0]],simpanR=[[0,PEGANG,UP,0,1,0],[.60,C(...KANTONG),[.1,1,.1],0,1,0],[1.0,C(-.27,1.0,.05),UP,0,0,0]],buangR=[[0,PEGANG,UP,0,1,0],[.32,C(-.36,1.50,-.12),[.3,.6,-.7],0,1,0],[.48,C(-.20,1.70,.36),[.1,.7,.7],0,1,0],[.70,C(.04,1.12,.38),[.3,.3,.9],0,1,0],[1.0,C(-.24,1.0,.12),UP,0,0,0]];
 const TR={1:[minumR,tutupL],2:[suapR(),suapL()],3:[rotiR(),rotiL],4:[tehR,KOSONG],5:[gorR(),KOSONG],6:[isiR,isiL],7:[pegangR,KOSONG],8:[tangan(-1),tangan(1)],9:[simpanR,KOSONG],10:[buangR,KOSONG]};
 const X_=V(),Y_=V(),Z_=V(),bas=new T.Matrix4(),NY=V(0,-1,0),A1=V(),B1=V(),S0=V(),E0=V(),H0=V(),P0=V(),Pw=V(),D1=V(),D2=V(),PL=V(),u_=V(),f_=V(),tp=V(),tq=V(),Qp=new T.Quaternion(),Qu=new T.Quaternion(),Qf=new T.Quaternion(),Qh=new T.Quaternion(),qa=new T.Quaternion(),Mc=new T.Matrix4(),Mh=new T.Matrix4(),Mt=new T.Matrix4(),Mr=new T.Matrix4(),mulut=V();
-const PG=[[-.008,-.093,.024],[-.018,-.131,.030]];
+const PG=[[-.016,-.098,.016],[-.030,-.128,.034]];
 export class Aksi{
  constructor(h,brg){this.h=h;this.b=brg;this.k=0;this.t=0;this.w=0;this.jual=null;this.smp='botol';this.isiB=0;h.aksi=null}
  mulai(k,o={}){if(this.k==7&&k!=9&&k!=10)this.smpL=null;this.k=k;this.t=0;this.ei=0;Object.assign(this,o);this.h.aksi=this;this.L0=null}
- stop(){this.k=0;this.h.aksi=null;this.b?.sembunyi();if(this.b)this.b.g.visible=false;const r=this.h.rahang;r&&r.value.set(0,0)}
+ stop(){this.k=0;this.h.aksi=null;this.b?.sembunyi();if(this.b)this.b.g.visible=false;const r=this.h.rahang;if(r)r.value.x=r.value.y=0}
  update(dt,ev){if(!this.k)return;this.dt=dt;this.t+=dt;const E=EV[this.k];while(E&&this.ei<E.length&&this.t>=E[this.ei][0]){ev?.(E[this.ei][1],this.ei);this.ei++;if(!this.k)return}if(this.t>=LAMA[this.k]){const k=this.k;this.stop();ev?.('selesai',k)}}
  get tahan(){return this.k==7}
  badan(h,b){const k=this.k,t=this.t;let hx=0,hy=0,cy=0,cx=0,j=0,p=0;const kunyah=(g,l=.95)=>{const q=t-g;if(q>.12&&q<l){const e=smooth(.12,.24,q)*smooth(l,l-.16,q);j=Math.max(j,e*(.16+.20*(.5+.5*Math.sin(q*13.2))));p=Math.max(p,e*(.65+.35*Math.sin(q*6.6)));hx+=e*Math.sin(q*13.2)*.012}};
@@ -113,7 +113,7 @@ export class Aksi{
   const set=(o,par,q)=>{qa.copy(par).invert().multiply(q);o.quaternion.slerp(qa,w);return par.multiply(o.quaternion)};set(ua,Qp,Qu);set(fa,Qp,Qf);set(ha,Qp,Qh);ua.updateMatrixWorld(true)}
  // tempel benda pada tangan: sumbu tegak benda = arah genggam, p = titik genggam di benda
  tempel(o,s,p,tip=0,geser=0){const g=s=='L'?1:-1,ha=this.h.b['ha'+s],a=PG[tip];bas.multiplyMatrices(Mr,ha.matrixWorld);X_.setFromMatrixColumn(bas,0).normalize();Y_.setFromMatrixColumn(bas,2).normalize();Z_.crossVectors(X_,Y_);P0.set((a[0]-geser)*g,a[1],a[2]).applyMatrix4(bas);o.matrix.makeBasis(X_,Y_,Z_).setPosition(P0).multiply(Mt.makeTranslation(0,-p,0));o.visible=true}
- lengan(h,iv){Mr.copy(iv);const b=h.b,rc=REST.chest,rh=REST.head;Mc.multiplyMatrices(Mr,b.chest.matrixWorld).multiply(Mt.makeTranslation(-rc[0],-rc[1],-rc[2]));Mh.multiplyMatrices(Mr,b.head.matrixWorld).multiply(Mt.makeTranslation(-rh[0],-rh[1],-rh[2]));mulut.set(0,1.590,.112).applyMatrix4(Mh);
+ lengan(h,iv){Mr.copy(iv);const b=h.b,rc=REST.chest,rh=REST.head;Mc.multiplyMatrices(Mr,b.chest.matrixWorld).multiply(Mt.makeTranslation(-rc[0],-rc[1],-rc[2]));Mh.multiplyMatrices(Mr,b.head.matrixWorld).multiply(Mt.makeTranslation(-rh[0],-rh[1],-rh[2]));mulut.set(0,1.577,.098).applyMatrix4(Mh);
   const k=this.k,t=this.t,O=this.O??={p:V(),u:V(),f:V()},K=TR[k];if(!K)return;const awal=smooth(0,.25,t);this.kunci(K[0],t,-1,O);O.gs=k==1||k==6?.017:k==3?.012:k==5?.004:k==4?.026:0;this.ik(h,'R',O);const B=this.b;this.uB=null;
   // letak tutup botol, dipakai tangan kiri
   const bt=this._bt??=new T.Object3D();bt.matrixAutoUpdate=false;if(k==1||k==6){this.tempel(bt,'R',.052,0,.017);tp.set(0,.222,0).applyMatrix4(bt.matrix);this.uB=(this._uB??=V()).setFromMatrixColumn(bt.matrix,1)}

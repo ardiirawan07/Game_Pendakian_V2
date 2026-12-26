@@ -31,3 +31,9 @@ Tanaman berikut dari [Poly Haven](https://polyhaven.com), lisensi CC0.
 | Tunggul | <https://polyhaven.com/a/tree_stump_01> | `assets/flora/tunggul1` |
 | Tunggul berlumut | <https://polyhaven.com/a/tree_stump_02> | `assets/flora/tunggul2` |
 | Ranting kering | <https://polyhaven.com/a/dry_branches_medium_01> | `assets/flora/ranting` |
+
+## Manusia (MakeHuman, CC0)
+
+Bentuk kepala, mata, alis, bulu mata, rambut, tangan, dan tekstur kulit berasal dari aset dasar
+[MakeHuman](https://github.com/makehumancommunity/makehuman) yang berlisensi CC0, lalu dipotong, dipose, dan dipadatkan
+untuk game ini. Berkasnya ada di `assets/orang`. Pakaian, ransel, dan sepatu dibuat sendiri lewat kode.
