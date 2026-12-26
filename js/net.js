@@ -1,5 +1,7 @@
 // Sambungan room: WebSocket, jam bersama, dan paket biner kecil (20 byte per posisi)
-import {F} from './crowd.js';
+export const SZ=19;
+export function kemas(b,p,s){b.setFloat32(p,s.x,true);b.setFloat32(p+4,s.y,true);b.setFloat32(p+8,s.z,true);const y=((s.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;b.setInt16(p+12,Math.round(y*10000),true);b.setUint8(p+14,Math.min(255,Math.round(s.sp*30)));b.setUint16(p+15,s.f,true);b.setUint8(p+17,Math.min(255,Math.max(0,Math.round(s.seat*100))));b.setInt8(p+18,Math.max(-127,Math.min(127,Math.round(s.tilt*80))))}
+export const buka=(b,p)=>({x:b.getFloat32(p,true),y:b.getFloat32(p+4,true),z:b.getFloat32(p+8,true),yaw:b.getInt16(p+12,true)/10000,sp:b.getUint8(p+14)/30,f:b.getUint16(p+15,true),seat:b.getUint8(p+17)/100,tilt:b.getInt8(p+18)/80});
 export class Net{
  constructor(h){this.h=h;this.on=false;this.ps=new Map;this.buf=new DataView(new ArrayBuffer(20));this.lt=0}
  now(){return performance.now()+this.off}
@@ -11,7 +13,9 @@ export class Net{
  close(){const w=this.ws;this.ws=null;this.on=false;this.ps.clear();if(w){try{w.readyState==1&&w.send('{"t":"leave"}');w.close()}catch{}}}
  json(o){this.ws?.readyState==1&&this.ws.send(JSON.stringify(o))}
  raw(b){const w=this.ws;if(w?.readyState==1&&w.bufferedAmount<65536)w.send(b)}
- state(s){const n=performance.now();if(!this.on||n-this.lt<98)return;this.lt=n;const b=this.buf;b.setUint8(0,1);b.setFloat32(1,s.x,true);b.setFloat32(5,s.y,true);b.setFloat32(9,s.z,true);const y=((s.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;b.setInt16(13,Math.round(y*10000),true);b.setUint8(15,Math.min(255,Math.round(s.sp*30)));b.setUint16(16,s.f,true);b.setUint8(18,Math.min(255,Math.max(0,Math.round(s.seat*100))));b.setInt8(19,Math.max(-127,Math.min(127,Math.round(s.tilt*80))));this.raw(b.buffer)}
- bin(d){const b=new DataView(d);if(b.getUint8(0)==1){const t=b.getUint32(1,true),n=b.getUint8(5),o=t-performance.now();/* jam server: ikuti paket yang paling cepat sampai */this.off=o>this.off||o<this.off-3000?o:this.off+(o-this.off)*.002;for(let i=0,p=6;i<n;i++,p+=20)this.h.state?.(b.getUint8(p),t,{x:b.getFloat32(p+1,true),y:b.getFloat32(p+5,true),z:b.getFloat32(p+9,true),yaw:b.getInt16(p+13,true)/10000,sp:b.getUint8(p+15)/30,f:b.getUint16(p+16,true),seat:b.getUint8(p+18)/100,tilt:b.getInt8(p+19)/80})}
+ state(s){const n=performance.now();if(!this.on||n-this.lt<98)return;this.lt=n;const b=this.buf;b.setUint8(0,1);kemas(b,1,s);this.raw(b.buffer)}
+ async list(){const r=await fetch('/api/rooms');return r.ok?r.json():null}
+ jalur(){return''}
+ bin(d){const b=new DataView(d);if(b.getUint8(0)==1){const t=b.getUint32(1,true),n=b.getUint8(5),o=t-performance.now();/* jam server: ikuti paket yang paling cepat sampai */this.off=o>this.off||o<this.off-3000?o:this.off+(o-this.off)*.002;for(let i=0,p=6;i<n;i++,p+=20)this.h.state?.(b.getUint8(p),t,buka(b,p+1))}
   else if(b.getUint8(0)==2)this.h.voice?.(b.getUint8(1),b.getUint8(2),b.getUint8(3),new Uint8Array(d,4))}
 }

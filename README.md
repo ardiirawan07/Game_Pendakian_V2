@@ -8,22 +8,38 @@ Game mendaki gunung Indonesia 3D di browser (WebGL 2, tanpa proses build). Gunun
 
 Lalu buka http://localhost:5188. Berkas harus dibuka lewat server, bukan klik ganda `index.html`.
 
-## Main bareng (sampai 40 orang per room)
+## Main bareng
 
-    node server.js --lan
-
-Perintah ini menampilkan alamat yang bisa dibuka perangkat lain di Wi-Fi yang sama. Di menu, pilih **Main bareng**,
-buat room, lalu bagikan kode atau tautannya. Posisi, jam, dan cuaca di room sama untuk semua orang.
+Di menu, pilih **Main bareng**, buat room, lalu bagikan kode atau tautannya. Jam dan cuaca di room sama untuk semua orang.
 
 - **Chat:** Enter. Nama dan pesan juga tampil di atas kepala pendaki.
 - **Voice chat:** tahan V untuk bicara ke orang dalam 45 m (makin jauh makin pelan), tahan B untuk bicara lewat HT ke
-  satu room. Mode mikrofon dan volume teman ada di Pengaturan.
-- Browser hanya mengizinkan mikrofon di `localhost` atau HTTPS. Untuk HTTPS langsung dari server ini, isi variabel
-  `CERT` dan `KEY` dengan lokasi berkas PEM.
+  satu room. Browser hanya mengizinkan mikrofon di `localhost` atau HTTPS.
 
-Untuk main lewat internet, jalankan di hosting Node.js (18 ke atas) yang mendukung WebSocket dan HTTPS: `npm start`,
-port diambil dari variabel `PORT`. Tidak ada paket yang perlu dipasang. Hosting statis tetap bisa dipakai, tetapi hanya
-untuk main sendiri. Room disimpan di memori: hilang saat server dimatikan atau 3 menit setelah kosong.
+Ada dua cara menjalankannya:
+
+### Cara 1: Supabase (untuk Vercel dan hosting statis lain)
+
+1. Buat proyek di https://supabase.com. Tidak perlu membuat tabel apa pun.
+2. Buka **Realtime > Settings** dan pastikan akses publik ke channel diizinkan (*Allow public access*).
+3. Buka **Project Settings > API Keys**, salin **publishable key**, lalu salin juga **Project URL**.
+4. Isi keduanya di `js/config.js`, commit, lalu push.
+
+Jangan pernah mengisi kunci `secret`, `service_role`, atau kata sandi database di berkas itu.
+
+Supabase (`js/netsupa.js`) hanya mempertemukan pemain dan meneruskan chat. Posisi dan suara dikirim langsung antar pemain
+lewat WebRTC, jadi kuota pesannya hemat. Akibatnya alamat IP pemain bisa diketahui teman satu room. Kalau jaringan dua
+pemain tidak bisa tersambung langsung, posisinya tetap terlihat lewat Supabase tetapi lebih jarang dan tanpa suara; server
+TURN di `js/config.js` bisa mengatasinya. Batas bawaan 20 orang per room (`MAKS_PEMAIN`), disesuaikan dengan paket gratis.
+Room hilang setelah semua orang keluar.
+
+### Cara 2: server sendiri (sampai 40 orang)
+
+    node server.js --lan
+
+Dipakai kalau `js/config.js` kosong, atau dengan menambahkan `?server` di alamat. Perintah ini menampilkan alamat yang bisa
+dibuka perangkat lain di Wi-Fi yang sama. Untuk internet, jalankan di hosting Node.js (18 ke atas) yang mendukung WebSocket
+dan HTTPS: `npm start`, port dari variabel `PORT`. HTTPS langsung: isi variabel `CERT` dan `KEY` dengan lokasi berkas PEM.
 
 ## Kontrol
 
