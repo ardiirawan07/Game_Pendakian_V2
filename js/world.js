@@ -49,7 +49,7 @@ export async function buildWorld(M,prog=()=>{}){
  for(let k=0;k<3;k++){const q=y.slice();for(let i=0;i<y.length;i++){let s=0,c=0;const w=Math.min(5,i,y.length-1-i);for(let j=-w;j<=w;j++){s+=y[i+j];c++}q[i]=s/c}y=q}
  {const B=M.pos.map(([t])=>{let i=0;while(i<pts.length-1&&pts[i].t<t)i++;return pts[i].d});pts.forEach((p,i)=>{let e=1;for(const d of B)e*=smooth(10,40,Math.abs(p.d-d));/* undakan: tanjakan pendek yang curam diselingi bagian landai */p.y=y[i]+noise(p.d*.16,7)*.35+(Math.sin(p.d*.115+M.seed)*2.1+noise(p.d*.05,M.seed+61)*2.2)*e;if(L&&Math.hypot(p.x-L.x,p.z-L.z)<L.r*2)p.y=Math.max(p.y,L.y+.8)})}
  // pelataran pos ikut membentuk profil jalur, lalu kemiringan dibatasi supaya selalu bisa didaki
- const padR=t=>t=='camp'?20:t=='base'?18:t=='top'?7:8;for(const[t,,type]of M.pos){let i=0;while(i<pts.length-1&&pts[i].t<t)i++;const c=pts[i],R=padR(type),cy=c.y;for(let k=Math.max(0,i-40);k<Math.min(pts.length,i+41);k++){const p=pts[k];p.y=lerp(p.y,cy+(p.y-cy)*.12,smooth(R*1.9,R*.75,Math.hypot(p.x-c.x,p.z-c.z)))}}
+ const padR=t=>t=='camp'?20:t=='base'?18:t=='top'?(M.id=='rinjani'?9:12):8;for(const[t,,type]of M.pos){let i=0;while(i<pts.length-1&&pts[i].t<t)i++;const c=pts[i],R=padR(type),cy=c.y;for(let k=Math.max(0,i-40);k<Math.min(pts.length,i+41);k++){const p=pts[k];p.y=lerp(p.y,cy+(p.y-cy)*.12,smooth(R*1.9,R*.75,Math.hypot(p.x-c.x,p.z-c.z)))}}
  for(let k=0,cap=1.36;k<3000;k++){let ch=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],e=Math.abs(b.y-a.y)-cap;if(e>.004){const s=Math.sign(b.y-a.y)*e*.5;a.y+=s;b.y-=s;ch=1}}if(!ch)break}
  W.trail=pts;W.length=acc;
  // jarak ke jalur (kisi dunia) dan peta jalur halus 0,75 m untuk shader
@@ -65,8 +65,8 @@ export async function buildWorld(M,prog=()=>{}){
  {const p=W.pos.at(-1);for(let j=0;j<N;j++)for(let i=0;i<N;i++){const q=j*N+i,d=Math.hypot((i+.5)*CELL-half-p.x,(j+.5)*CELL-half-p.z);if(d<8)continue;const cap=p.y-.4-Math.min(d-8,160)*.045,e=H[q]-cap;if(e>-3)H[q]=cap-3+3*(1-Math.exp(-(e+3)/3))+Math.min(1,(e+3)/20)*.6}}
  // parit di bawah jembatan kayu
  if(M.bridge!=null){let i=0;while(pts[i].t<M.bridge)i++;const a=pts[i-4],b=pts[i+4],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,cx=(a.x+b.x)/2,cz=(a.z+b.z)/2,R=70/CELL|0,gi=(cx+half)/CELL|0,gj=(cz+half)/CELL|0,yy=pts[i].y;
-  for(let j=gj-R;j<=gj+R;j++)for(let k=gi-R;k<=gi+R;k++){const x=(k+.5)*CELL-half-cx,z=(j+.5)*CELL-half-cz,v=-x*uz+z*ux,u=x*ux+z*uz+noise(v*.05,3)*5*smooth(3,18,Math.abs(v));const q=j*N+k,f=smooth(34,16,Math.abs(v));if(Math.abs(u)<14&&f>0){const g=smooth(6.2,1.6,Math.abs(u));const flat=lerp(H[q],yy,smooth(13,5,Math.abs(u))*smooth(8,2,Math.abs(v)));H[q]=lerp(flat,Math.min(flat,yy)-3.6,g*f);if(g>.1)TD[q]=Math.max(TD[q],lerp(TD[q],12,g))}}
-  W.bridge={x:cx,z:cz,ux,uz,y:yy+.02,L:5.6,w:.36,d:pts[i].d}}
+  for(let j=gj-R;j<=gj+R;j++)for(let k=gi-R;k<=gi+R;k++){const x=(k+.5)*CELL-half-cx,z=(j+.5)*CELL-half-cz,v=-x*uz+z*ux,u=x*ux+z*uz+noise(v*.05,3)*5*smooth(3,18,Math.abs(v));const q=j*N+k,f=smooth(34,16,Math.abs(v));if(Math.abs(u)<16&&f>0){const g=smooth(6.2,1.6,Math.abs(u));/* tumpuan jembatan rata sampai 8,4 m dari tengah parit, lalu segera kembali ke kemiringan asli jalur */const flat=lerp(H[q],yy,Math.max(smooth(13,5,Math.abs(u)),smooth(14.5,8.4,Math.abs(u)))*smooth(8,2.6,Math.abs(v)));H[q]=lerp(flat,Math.min(flat,yy)-3.6,g*f);if(g>.1)TD[q]=Math.max(TD[q],lerp(TD[q],12,g))}}
+  W.bridge={x:cx,z:cz,ux,uz,y:yy+.02,L:5.6,w:.52,d:pts[i].d}}
  prog(.8);await tick();
  // Normal + oklusi (dari beda ketinggian terhadap rata-rata sekitar)
  const nrm=new Uint8Array(N*N*4),mask=new Uint8Array(N*N*4),blur=new Float32Array(n2*n2);
