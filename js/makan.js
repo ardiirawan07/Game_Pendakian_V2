@@ -4,8 +4,8 @@ import {patch,BUMP,U} from './gfx.js';
 import {REST} from './hiker.js';
 import {noise,clamp,lerp,smooth} from './util.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),PI=Math.PI;
-export const AK={minum:1,nasi:2,roti:3,teh:4,gorengan:5,isi:6,pegang:7,tangan:8,simpan:9,buang:10};
-export const LAMA={1:6.6,2:9.0,3:7.3,4:6.0,5:4.5,6:3.5,7:1e9,8:4.1,9:1.0,10:1.0};
+export const AK={minum:1,nasi:2,roti:3,teh:4,gorengan:5,isi:6,pegang:7,tangan:8,simpan:9,buang:10,plat:11};
+export const LAMA={1:6.6,2:9.0,3:7.3,4:6.0,5:4.5,6:3.5,7:1e9,8:4.1,9:1.0,10:1.0,11:1e9};
 // kejadian pada tiap aksi (detik, nama): suara, angka kondisi, dan partikel dijalankan oleh pemakainya
 const EV={1:[[.45,'ambil'],[1.55,'putar'],[2.55,'teguk'],[3.30,'teguk'],[4.05,'teguk'],[4.80,'lega'],[5.35,'putar']],2:[[.45,'ambil'],[1.30,'kertas'],[1.75,'kertas'],[2.95,'suap'],[4.20,'suap'],[5.45,'suap'],[6.70,'suap'],[7.65,'remas'],[8.05,'remas']],3:[[.45,'ambil'],[1.25,'plastik'],[1.60,'plastik'],[2.25,'gigit'],[3.35,'gigit'],[4.45,'gigit'],[5.55,'gigit'],[6.30,'remas'],[6.65,'remas']],4:[[1.35,'seruput'],[2.75,'seruput'],[4.15,'seruput'],[5.0,'lega']],5:[[.95,'gigit'],[2.05,'gigit'],[3.15,'gigit']],6:[[.35,'ambil'],[1.0,'siram'],[2.75,'putar'],[3.2,'simpan']],8:[[.75,'siram'],[1.75,'seruput'],[2.35,'siram'],[3.35,'seruput']],9:[[.6,'simpan']],10:[[.48,'lepas']]};
 const SUAP=[2.35,3.60,4.85,6.10],GIGIT=[2.25,3.35,4.45,5.55],GOR=[.95,2.05,3.15],TEH=[1.2,2.6,4.0];
@@ -33,7 +33,25 @@ function lipat(g,buka,remas,s=1){const p=g.attributes.position,n=20;for(let j=0;
   const th=a*2.9+k*1.2,ph=b*1.45,R=.030*(1+.42*noise(a*4.3+2,b*4.3+7)+.22*k2),x2=Math.cos(ph)*Math.cos(th)*R,y2=Math.sin(ph)*R+.024,z2=Math.cos(ph)*Math.sin(th)*R;
   p.setXYZ(q,lerp(lerp(x0,x1,buka),x2,remas)*s,lerp(lerp(y0,y1,buka),y2,remas)*s,lerp(lerp(z0,z1,buka),z2,remas)*s)}p.needsUpdate=true;g.computeVertexNormals()}
 function gigit(g,h,sisa,w){/* potong di ketinggian sisa*h dengan bekas gigitan melengkung */const p=g.attributes.position,P=g.userData.p0,c=g.attributes.color,Y=h*sisa;for(let i=0;i<p.count;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],e=sisa>=.995?9:Y-.013*Math.sqrt(Math.max(0,1-(x/(w*.62))**2))+.0035*Math.abs(Math.sin(x*210))+noise(x*120,z*120)*.002;if(y>e){p.setXYZ(i,x*.97,e,z*.97);c.setXYZ(i,2.15,2.25,2.3)}else{p.setXYZ(i,x,y,z);c.setXYZ(i,1,1,1)}}p.needsUpdate=c.needsUpdate=true;g.computeVertexNormals()}
-let MT=null;
+let MT=null,PLAT_M=null;
+export function platTex(M){const c=document.createElement('canvas');c.width=640;c.height=380;const g=c.getContext('2d'),w=c.width,h=c.height;
+ const pal={prau:['#1f3f2d','#e8a135'],semeru:['#6b2218','#f08a3c'],rinjani:['#1a424a','#e6b23a']}[M?.id]||['#213b2c','#e6a035'];
+ g.fillStyle='#f3efe2';g.fillRect(0,0,w,h);
+ g.strokeStyle=pal[0];g.lineWidth=18;g.strokeRect(14,14,w-28,h-28);
+ g.strokeStyle=pal[1];g.lineWidth=4;g.strokeRect(30,30,w-60,h-60);
+ // 4 baut sudut
+ for(const[x,y]of[[46,46],[w-46,46],[46,h-46],[w-46,h-46]]){g.fillStyle='#5c6268';g.beginPath();g.arc(x,y,8,0,PI*2);g.fill();g.fillStyle='#cfd4d8';g.beginPath();g.arc(x-2,y-2,3,0,PI*2);g.fill()}
+ // siluet gunung kecil di atas
+ g.fillStyle=pal[0];g.beginPath();g.moveTo(w/2-95,94);g.lineTo(w/2-35,52);g.lineTo(w/2-4,76);g.lineTo(w/2+28,44);g.lineTo(w/2+95,94);g.closePath();g.fill();
+ g.fillStyle=pal[1];g.beginPath();g.arc(w/2-62,64,10,0,PI*2);g.fill();
+ const fit=(txt,y,sz,col,wt=800)=>{g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';let s=sz;g.font=`${wt} ${s}px Archivo,Arial,sans-serif`;const m=g.measureText(txt).width;if(m>w-96)g.font=`${wt} ${s*(w-96)/m}px Archivo,Arial,sans-serif`;g.fillText(txt,w/2,y)};
+ const nm=(M?.name||'PRAU').toUpperCase(),mdpl=(M?.summit||2565).toLocaleString('id-ID')+' MDPL';
+ fit('PUNCAK GUNUNG',126,28,pal[0],700);
+ fit(nm,194,86,'#171c1f',900);
+ g.fillStyle=pal[0];g.fillRect(92,248,w-184,4);
+ fit(mdpl,298,60,pal[0]=='#6b2218'?'#b8341c':'#c46814',900);
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+export function setPlatGunung(M){PLAT_M=M;if(MT?.plat){const old=MT.plat.map;MT.plat.map=platTex(M);MT.plat.needsUpdate=true;old?.dispose()}}
 function bahan(){if(MT)return MT;const lp={vpars:'varying vec3 vO;',vert:'vO=position;'};MT={};
  MT.pls=mb({color:0xcfe3e6,roughness:.08,transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false},'b',{dry:true,frag:{map_fragment:'{vec3 n=normalize(vNormal);float f=1.-abs(dot(n,normalize(vViewPosition)));diffuseColor.a=clamp(.22+.72*f*f,0.,.94);}'}});MT.tutup=mb({color:0x1c5c86,roughness:.45},'t');MT.label=mb({color:0xffffff,roughness:.5,side:T.DoubleSide},'l',{...lp,fpars:'varying vec3 vO;',frag:{map_fragment:'{float a=atan(vO.z,vO.x),h=(vO.y-.088)/.046;float g_=smoothstep(.0,.03,h-.42-.20*sin(a*2.)-.09*sin(a*5.+1.));diffuseColor.rgb=mix(vec3(.035,.13,.10),vec3(.80,.84,.82),g_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.23,.06),step(abs(h-.12),.05));}'}});
  MT.kertas=mb({color:0xffffff,roughness:.75,side:T.DoubleSide},'k',{...lp,vpars:'varying vec3 vO;varying vec2 vU;',vert:'vO=position;vU=uv;',fpars:'varying vec3 vO;varying vec2 vU;',frag:{map_fragment:'{float n=texture2D(tNoise,vU*.9).r,l=abs(fract(vU.x*9.)-.5);vec3 kr=vec3(.40,.27,.135)*(.72+.5*n),dn=vec3(.050,.105,.020)*(.7+.6*n)*(1.-.28*smoothstep(.06,.0,l))+vec3(.03,.05,.0)*smoothstep(.02,.0,abs(vU.y-.5));diffuseColor.rgb=gl_FrontFacing?dn:kr;}',roughnessmap_fragment:'float roughnessFactor=gl_FrontFacing?.42:.85;'}});
@@ -42,7 +60,8 @@ function bahan(){if(MT)return MT;const lp={vpars:'varying vec3 vO;',vert:'vO=pos
  MT.putih=mb({color:0xe9e4d6,roughness:.4},'e');MT.kuning=mb({color:0xd98a12,roughness:.45},'e');MT.sambal=mb({color:0x9c1c0a,roughness:.25},'e');MT.tempe=mb({color:0x7d4a1c,roughness:.7},'e');
  const kr=k=>({...lp,fpars:'varying vec3 vO;',frag:{color_fragment:`{float n=texture2D(tNoise,vO.xy*${k}.+vO.z*9.).r;bool rm=vColor.r>1.3;diffuseColor.rgb*=rm?vec3(1.):vec3(1.);diffuseColor.rgb=rm?vec3(.72,.55,.32)*(.62+.6*texture2D(tNoise,vO.xz*31.).g):diffuseColor.rgb*(.62+.75*n);}`}});
  MT.roti=mb({color:0xa85d1d,roughness:.45,vertexColors:true},'r',kr(7));MT.gor=mb({color:0xb5701c,roughness:.62,vertexColors:true},'g',kr(17));
- MT.cangkir=mb({color:0x2b6a5c,roughness:.28,side:T.DoubleSide},'c',{...lp,fpars:'varying vec3 vO;',frag:{map_fragment:'{float n=texture2D(tNoise,vO.xz*9.+vO.y*7.).r;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.86,.80),step(.0285,length(vO.xz))*0.+smoothstep(.0705,.0712,vO.y)*0.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03),smoothstep(.069,.071,vO.y));diffuseColor.rgb*=.85+.3*n;}'}});MT.teh=mb({color:0x7a3208,roughness:.06},'h');return MT}
+ MT.cangkir=mb({color:0x2b6a5c,roughness:.28,side:T.DoubleSide},'c',{...lp,fpars:'varying vec3 vO;',frag:{map_fragment:'{float n=texture2D(tNoise,vO.xz*9.+vO.y*7.).r;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.86,.80),step(.0285,length(vO.xz))*0.+smoothstep(.0705,.0712,vO.y)*0.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03),smoothstep(.069,.071,vO.y));diffuseColor.rgb*=.85+.3*n;}'}});MT.teh=mb({color:0x7a3208,roughness:.06},'h');
+ MT.plat=mb({map:platTex(PLAT_M),roughness:.36,metalness:.22},'pl');MT.platBack=mb({color:0x2d3236,roughness:.52,metalness:.42},'pb');return MT}
 export class Barang{
  constructor(){const g=geo(),m=bahan(),G=this.g=new T.Group();G.matrixAutoUpdate=false;const add=(p,a,b,x=0,y=0,z=0,sh=true)=>{const o=new T.Mesh(a,b);o.position.set(x,y,z);o.castShadow=sh;o.receiveShadow=true;o.frustumCulled=false;p.add(o);return o},grup=()=>{const o=new T.Group();o.matrixAutoUpdate=false;o.visible=false;G.add(o);return o};
   this.uAir={value:new T.Vector4(0,1,0,0)};this.ay=V(0,1,0);this.av=V();
@@ -54,7 +73,8 @@ export class Barang{
   const o=this.gor=grup();this.gg=g.roti(.050,.090,.022,.20);add(o,this.gg,m.gor);
   const c=this.cup=grup();add(c,g.cangkir,m.cangkir);const kp=add(c,g.kuping,m.cangkir,.036,.040,0);kp.rotation.z=-PI/2-.2;this.teh=add(c,g.teh,m.teh,0,.060,0,false);
   this.plastik=grup();const lp=add(this.plastik,g.lembar(),m.plastik);lipat(lp.geometry,0,1,.82);this.kertas=grup();lipat(add(this.kertas,g.lembar(),m.kertas).geometry,0,1,1.15);
-  this.s={};this.semua=[this.botol,this.tutup,this.nasi,this.suap,this.roti,this.gor,this.cup,this.plastik,this.kertas]}
+  this.plat=grup();add(this.plat,new T.BoxGeometry(.46,.27,.010),[m.platBack,m.platBack,m.platBack,m.platBack,m.plat,m.platBack]);
+  this.s={};this.semua=[this.botol,this.tutup,this.nasi,this.suap,this.roti,this.gor,this.cup,this.plastik,this.kertas,this.plat]}
  sembunyi(){for(const o of this.semua)o.visible=false}
  lipat(b,r){const k=b.toFixed(2)+r.toFixed(2);if(this.s.l==k)return;this.s.l=k;lipat(this.lb.geometry,b,r,lerp(1,1.15,r))}
  plas(r,a=0){/* plastik membalut separuh bawah roti lalu diremas */const k=r.toFixed(2)+a.toFixed(2);if(this.s.p==k)return;this.s.p=k;const p=this.lp.geometry.attributes.position,n=20;if(r>=1)return lipat(this.lp.geometry,0,1,.82);lipat(this.lp.geometry,0,1,.82);for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const q=j*(n+1)+i,a=i/n*PI*2,b=j/n,c=Math.cos(a),s=Math.sin(a),e=Math.pow(Math.abs(c)**4+Math.abs(s)**4,-.25),f=1+.10*noise(i*.9+(i==n?-n*.9:0),b*7)+.35*smooth(.75,1,b)*Math.abs(noise((i%n)*1.3,3)),x=c*e*.0345*f*smooth(-.12,.16,b),z=s*e*.0245*f*smooth(-.12,.16,b),y=-.004+b*(.070+.060*a)+noise((i%n)*.8,1)*.008*b;p.setXYZ(q,lerp(x,p.getX(q),r),lerp(y,p.getY(q),r),lerp(z,p.getZ(q),r))}this.lp.geometry.computeVertexNormals()}
@@ -84,7 +104,8 @@ const isiL=[[0,C(.27,1.0,.1),UP,0,0,0],[2.45,C(.27,1.0,.1),UP,0,0,0],[2.72,{t:.0
 const tangan=g=>{const P=[-g*-.93,.10,.36],F=[-g*.38,.02,.92],K=[[0,C(g*.27,1.0,.1),UP,0,0,0]];for(const t of[0,1.6])K.push([t+.60,{w:0,o:[g*.034,-.004,-.02]},P,F,1,0],[t+1.0,{w:0,o:[g*.034,-.012,-.02]},P,F,1,0],[t+1.62,M(0,g*.036,-.040,.058),P,[-g*.45,.35,-.60],1,0],[t+1.95,M(0,g*.036,-.030,.044),P,[-g*.45,.45,-.62],1,0]);K.push([4.05,C(g*.27,1.0,.1),UP,0,0,0]);return K};
 const tutupL=[[0,C(.27,1.0,.1),UP,0,0,0],[1.0,C(.2,1.15,.2),UP,0,.6,1],[1.38,{t:.012},[-.3,.6,.6],[-.8,-.45,.2],1,1],[1.86,{t:.020},[-.3,.6,.6],[-.8,-.45,.2],1,1],[2.35,C(.135,1.18,.27),[-.2,.7,.6],[-.7,.2,.6],1,1],[4.85,C(.135,1.18,.27),[-.2,.7,.6],[-.7,.2,.6],1,1],[5.2,{t:.022},[-.3,.6,.6],[-.8,-.45,.2],1,1],[5.72,{t:.012},[-.3,.6,.6],[-.8,-.45,.2],1,1],[6.35,C(.27,1.0,.1),UP,0,0,0]];
 const KOSONG=[[0,C(.27,1.0,.1),UP,0,0,0]],pegangR=[[0,PEGANG,UP,0,1,0]],simpanR=[[0,PEGANG,UP,0,1,0],[.60,C(...KANTONG),[.1,1,.1],0,1,0],[1.0,C(-.27,1.0,.05),UP,0,0,0]],buangR=[[0,PEGANG,UP,0,1,0],[.32,C(-.36,1.50,-.12),[.3,.6,-.7],0,1,0],[.48,C(-.20,1.70,.36),[.1,.7,.7],0,1,0],[.70,C(.04,1.12,.38),[.3,.3,.9],0,1,0],[1.0,C(-.24,1.0,.12),UP,0,0,0]];
-const TR={1:[minumR,tutupL],2:[suapR(),suapL()],3:[rotiR(),rotiL],4:[tehR,KOSONG],5:[gorR(),KOSONG],6:[isiR,isiL],7:[pegangR,KOSONG],8:[tangan(-1),tangan(1)],9:[simpanR,KOSONG],10:[buangR,KOSONG]};
+const platR=[[0,C(-.225,1.255,.335),[0,1,.12],[.25,.1,.95],1,0]],platL=[[0,C(.225,1.255,.335),[0,1,.12],[-.25,.1,.95],1,0]];
+const TR={1:[minumR,tutupL],2:[suapR(),suapL()],3:[rotiR(),rotiL],4:[tehR,KOSONG],5:[gorR(),KOSONG],6:[isiR,isiL],7:[pegangR,KOSONG],8:[tangan(-1),tangan(1)],9:[simpanR,KOSONG],10:[buangR,KOSONG],11:[platR,platL]};
 const X_=V(),Y_=V(),Z_=V(),bas=new T.Matrix4(),NY=V(0,-1,0),A1=V(),B1=V(),S0=V(),E0=V(),H0=V(),P0=V(),Pw=V(),D1=V(),D2=V(),PL=V(),u_=V(),f_=V(),tp=V(),tq=V(),Qp=new T.Quaternion(),Qu=new T.Quaternion(),Qf=new T.Quaternion(),Qh=new T.Quaternion(),qa=new T.Quaternion(),Mc=new T.Matrix4(),Mh=new T.Matrix4(),Mt=new T.Matrix4(),Mr=new T.Matrix4(),mulut=V();
 const PG=[[-.016,-.098,.016],[-.030,-.128,.034]];
 export class Aksi{
@@ -94,7 +115,7 @@ export class Aksi{
  update(dt,ev){if(!this.k)return;this.dt=dt;this.t+=dt;const E=EV[this.k];while(E&&this.ei<E.length&&this.t>=E[this.ei][0]){ev?.(E[this.ei][1],this.ei);this.ei++;if(!this.k)return}if(this.t>=LAMA[this.k]){const k=this.k;this.stop();ev?.('selesai',k)}}
  get tahan(){return this.k==7}
  badan(h,b){const k=this.k,t=this.t;let hx=0,hy=0,cy=0,cx=0,j=0,p=0;const kunyah=(g,l=.95)=>{const q=t-g;if(q>.12&&q<l){const e=smooth(.12,.24,q)*smooth(l,l-.16,q);j=Math.max(j,e*(.16+.20*(.5+.5*Math.sin(q*13.2))));p=Math.max(p,e*(.65+.35*Math.sin(q*6.6)));hx+=e*Math.sin(q*13.2)*.012}};
-  if(k!=7&&k!=4&&k!=5&&k!=8&&k!=10)cy-=.24*bell(t,0,.42,.5,1.0);
+  if(k!=7&&k!=4&&k!=5&&k!=8&&k!=10&&k!=11)cy-=.24*bell(t,0,.42,.5,1.0);
   if(k==1){const s=bell(t,2.25,2.7,4.6,5.0);hx+=.22*bell(t,.9,1.3,1.9,2.3)+.18*bell(t,4.95,5.2,5.7,6.1)-s*(.20+.24*smooth(2.5,4.7,t));cx-=s*.06;j=s*.42;for(const g of[2.55,3.30,4.05])hx-=.030*bell(t,g+.1,g+.25,g+.3,g+.5)}
   if(k==2){hx+=.30*bell(t,.9,1.3,7.9,8.7);cx+=.05*bell(t,.9,1.3,7.9,8.7);for(const g of SUAP){j=Math.max(j,.85*bell(t,g+.38,g+.58,g+.72,g+.84));hx-=.10*bell(t,g+.3,g+.6,g+.8,g+1.0);kunyah(g+.72,g==6.10?1.1:.98)}}
   if(k==3||k==5){const L=k==3?GIGIT:GOR;if(k==3)hx+=.26*bell(t,.9,1.2,1.75,2.1)+.2*bell(t,5.95,6.3,6.7,7.1);for(const g of L){j=Math.max(j,.90*bell(t,g-.28,g-.06,g+.02,g+.12));hx+=.05*bell(t,g-.2,g,g+.05,g+.2)-.05*bell(t,g+.04,g+.14,g+.2,g+.36);cx+=.03*bell(t,g-.2,g,g+.1,g+.3);kunyah(g+.02,1.0)}}
@@ -124,7 +145,8 @@ export class Aksi{
   else if(k==3&&t>.42){this.tempel(B.roti,'R',.040,0,.012);let s=1;GIGIT.forEach((g,i)=>{if(t>g+.03)s=[.80,.60,.40,.0][i]});const r=smooth(6.1,6.75,t);B.roti.children[0].visible=s>.05;if(s>.05)B.makan('roti',s);B.plas(r,1-smooth(1.22,1.62,t));if(r>0)B.roti.matrix.multiply(Mt.makeTranslation(0,.012*r,0))}
   else if(k==4&&t>.35&&t<5.6){this.tempel(B.cup,'R',.035,0,.026);B.cup.matrix.multiply(Mt.makeScale(1.3,1.6,1.3));const an=cupT(t);let q=1;TEH.forEach(g=>q-=.31*smooth(g+.2,g+.9,t));B.teh.visible=q>.1;B.teh.position.y=lerp(.012,.060,q);const sc=lerp(.80,1,q);B.teh.scale.set(sc,1,sc);B.teh.rotation.x=0}
   else if(k==5&&t>.2&&t<3.3){this.tempel(B.gor,'R',.026,0,.004);let s=1;GOR.forEach((g,i)=>{if(t>g+.03)s=[.70,.40,0][i]});if(s>.02)B.makan('gor',s);else B.gor.visible=false}
-  else if(k==7||k==9&&t<.6||k==10&&t<.48){if(smpB){this.tempel(B.botol,'R',.052,0,.017);B.tutup.matrix.copy(B.botol.matrix).multiply(Mt.makeTranslation(0,.216,0));B.tutup.visible=true;B.permukaan(0,.016)}else this.tempel(B[this.smp],'R',.024,0,.018)}}
+  else if(k==7||k==9&&t<.6||k==10&&t<.48){if(smpB){this.tempel(B.botol,'R',.052,0,.017);B.tutup.matrix.copy(B.botol.matrix).multiply(Mt.makeTranslation(0,.216,0));B.tutup.visible=true;B.permukaan(0,.016)}else this.tempel(B[this.smp],'R',.024,0,.018)}
+  else if(k==11){const haL=h.b.haL,haR=h.b.haR;_p.set(PG[0][0],PG[0][1],PG[0][2]).applyMatrix4(bas.multiplyMatrices(Mr,haL.matrixWorld));_p2.set(-PG[0][0],PG[0][1],PG[0][2]).applyMatrix4(bas.multiplyMatrices(Mr,haR.matrixWorld));P0.copy(_p).add(_p2).multiplyScalar(.5);P0.z+=.026;Qh.setFromEuler(EU.set(-.09,0,0));B.plat.matrix.compose(P0,Qh,ONE);B.plat.visible=true}}
  // posisi tangan kanan di dunia, untuk melepas lemparan
  tanganK(o){return o.set(PG[0][0]*-1,PG[0][1],PG[0][2]).applyMatrix4(this.h.b.haR.matrixWorld)}
 }
