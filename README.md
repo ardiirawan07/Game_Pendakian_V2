@@ -30,7 +30,7 @@ Jangan pernah mengisi kunci `secret`, `service_role`, atau kata sandi database d
 Supabase (`js/netsupa.js`) hanya mempertemukan pemain dan meneruskan chat. Posisi dan suara dikirim langsung antar pemain
 lewat WebRTC, jadi kuota pesannya hemat. Akibatnya alamat IP pemain bisa diketahui teman satu room. Kalau jaringan dua
 pemain tidak bisa tersambung langsung, posisinya tetap terlihat lewat Supabase tetapi lebih jarang dan tanpa suara; server
-TURN di `js/config.js` bisa mengatasinya. Batas bawaan 20 orang per room (`MAKS_PEMAIN`), disesuaikan dengan paket gratis.
+TURN di `js/config.js` bisa mengatasinya. Batas bawaan 30 orang per room (`MAKS_PEMAIN`), sudah diuji di paket gratis.
 Room hilang setelah semua orang keluar.
 
 ### Cara 2: server sendiri (sampai 40 orang)
