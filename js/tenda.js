@@ -3,6 +3,7 @@ import * as T from 'three';
 import {U,COMMON,patch,BUMP} from './gfx.js';
 import {mergeGeometries} from '../lib/addons/utils/BufferGeometryUtils.js';
 import {clamp,lerp,smooth,noise} from './util.js';
+import {N,CELL,SIZE,TN} from './world.js';
 export const TD={A:1.55,B:1.32,H:1.62,lantai:.05,kasur:.085,pintu:[.50,1.18]};
 const V=(x,y,z)=>new T.Vector3(x,y,z),dalam={value:new T.Color(.5,.45,.4)};
 // bahan di dalam tenda: cahaya langit yang masuk disaring kain
@@ -51,3 +52,143 @@ export function isiTenda(){const G=new T.Group(),L=TD.lantai,I={g:G,botol:[],nas
   const p3=new T.Group();p3.add(ms(kotak(.18,.10,.13,.02),bh('p3k',{color:0xb8301f,roughness:.6})),ms(new T.BoxGeometry(.06,.012,.018),bh('putih',{color:0xf0ede4,roughness:.7}),0,.051,0),ms(new T.BoxGeometry(.018,.012,.06),B.putih,0,.051,0));p3.position.set(.98,L+.05,.42);p3.rotation.y=.9;G.add(p3);I.p3k=p3}
  return I}
 export function cahayaDalam(c,siang,buka){/* siang: cahaya tersaring kain, malam: gelap */dalam.value.set(c).lerp(new T.Color(1,1,1),.55).multiplyScalar(lerp(.16,1.0+.25*buka,siang))}
+// Perataan medan otomatis di bawah tenda pada tanah miring + pengembalian saat tenda dibongkar.
+export function ratakanTanahTenda(W,t){if(!W?.H)return()=>{};
+ const half=SIZE/2,c=Math.cos(t.yaw),s=Math.sin(t.yaw),A=TD.A*1.16,B_=TD.B*1.16;
+ // cek apakah area sekitar tenda cukup miring atau ada gundukan di atas lantai tenda
+ let lo=1e9,hi=-1e9;
+ for(let k=0;k<12;k++){const a=k*.5236,lx=Math.cos(a)*A,lz=Math.sin(a)*B_,h_=W.h(t.x+lx*c+lz*s,t.z-lx*s+lz*c);lo=Math.min(lo,h_);hi=Math.max(hi,h_)}
+ const miring=hi-lo>.06||hi>t.y-.02;
+ const oldH=new Map,oldN=new Map,oldTR=new Map;
+ const br=W.bridge;
+ if(miring){
+  const R=6.4,i0=Math.max(2,(t.x-R+half)/CELL|0),i1=Math.min(N-3,(t.x+R+half)/CELL|0),j0=Math.max(2,(t.z-R+half)/CELL|0),j1=Math.min(N-3,(t.z+R+half)/CELL|0);
+  const tgt=t.y-.045;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const q=j*N+i,wx=(i+.5)*CELL-half,wz=(j+.5)*CELL-half;
+   if(br&&Math.hypot(wx-br.x,wz-br.z)<br.L+4.2)continue;
+   const dx=wx-t.x,dz=wz-t.z,lx=dx*c-dz*s,lz=dx*s+dz*c;
+   const rn=Math.pow((lx/A)**4+(lz/B_)**4,.25),dOut=Math.max(0,(rn-1)*1.45);
+   if(dOut>5.2)continue;
+   const h0=W.H[q];
+   // sisi atas lereng (lebih tinggi dari tapak tenda) dipotong rata; sisi bawah dibiarkan miring agar ditopang undakan tanah
+   if(h0<=tgt)continue;
+   let w=1-smooth(2.1,5.2,dOut);
+   if(dOut>.75&&W.TD)w*=smooth(.45,1.75,W.TD[q]);
+   if(w<.005)continue;
+   oldH.set(q,h0);
+   W.H[q]=lerp(h0,tgt,w);
+  }
+  if(oldH.size){
+   const K=new Set;
+   for(const q of oldH.keys())for(const d of[0,1,-1,N,-N])K.add(q+d);
+   for(const q of K){
+    if(q<N||q>=N*(N-1))continue;
+    oldN.set(q,[W.nrm[q*4],W.nrm[q*4+1],W.nrm[q*4+2]]);
+    const gx=(W.H[q+1]-W.H[q-1])/(2*CELL),gz=(W.H[q+N]-W.H[q-N])/(2*CELL),l=1/Math.hypot(gx,1,gz);
+    W.nrm[q*4]=(-gx*l*.5+.5)*255;W.nrm[q*4+1]=l*255;W.nrm[q*4+2]=(-gz*l*.5+.5)*255;
+   }
+   if(U.tH.value)U.tH.value.needsUpdate=true;
+   if(U.tN.value)U.tN.value.needsUpdate=true;
+  }
+ }
+ // tekstur tanah padat di bawah tapak & sekitar undakan
+ if(W.TR){
+  const ct=SIZE/TN,Rt=3.4,ti0=Math.max(0,(t.x-Rt+half)/ct|0),ti1=Math.min(TN-1,(t.x+Rt+half)/ct|0),tj0=Math.max(0,(t.z-Rt+half)/ct|0),tj1=Math.min(TN-1,(t.z+Rt+half)/ct|0);
+  for(let j=tj0;j<=tj1;j++)for(let i=ti0;i<=ti1;i++){
+   const wx=(i+.5)*ct-half,wz=(j+.5)*ct-half,dx=wx-t.x,dz=wz-t.z,lx=dx*c-dz*s,lz=dx*s+dz*c;
+   const rn=Math.pow((lx/A)**4+(lz/B_)**4,.25),n_=noise(wx*.7+t.x,wz*.7+t.z)*.16;
+   const w=smooth(1.75,1.02,rn+n_);
+   if(w<.02)continue;
+   const q=(j*TN+i)*2,v0=W.TR[q],nv=Math.max(v0,Math.round(lerp(v0,235,w)));
+   if(nv!==v0){oldTR.set(q,v0);W.TR[q]=nv}
+  }
+  if(oldTR.size&&U.tTrail.value)U.tTrail.value.needsUpdate=true;
+ }
+ return()=>{
+  if(oldH.size){for(const[q,v]of oldH)W.H[q]=v;for(const[q,n_]of oldN){W.nrm[q*4]=n_[0];W.nrm[q*4+1]=n_[1];W.nrm[q*4+2]=n_[2]}if(U.tH.value)U.tH.value.needsUpdate=true;if(U.tN.value)U.tN.value.needsUpdate=true}
+  if(oldTR.size){for(const[q,v]of oldTR)W.TR[q]=v;if(U.tTrail.value)U.tTrail.value.needsUpdate=true}
+ };
+}
+// Undakan tanah bertingkat di tanah miring: tapak tenda rata dan sisi lereng ditopang 2-5 tingkat undakan tanah sampai menyatu ke tanah.
+let TNH=null,TNH_D=null;
+export function alasTenda(t,h){
+ const n=48,c=Math.cos(t.yaw),s=Math.sin(t.yaw);
+ const W_=(x,z)=>h(t.x+x*c+z*s,t.z-x*s+z*c)-t.y;
+ let lo=0;const R=[];
+ for(let i=0;i<=n;i++){
+  const a=i/n*Math.PI*2,q=sudut(a)*1.16,k=1+noise(Math.cos(a)*2.3+t.x,Math.sin(a)*2.3+t.z)*.045;
+  const x=Math.cos(a)*q*TD.A*k,z=Math.sin(a)*q*TD.B*k;
+  const g0=W_(x,z),g1=W_(x*1.22,z*1.22),g=Math.min(g0,g1);
+  lo=Math.min(lo,g);
+  R.push({a,x,z,q:q*k,g0,g});
+ }
+ R[n]={...R[0],a:Math.PI*2};
+ if(lo>-.06)return null;
+ const drop=-lo,steps=clamp(Math.round(drop/.24),2,5);
+ TNH??=patch(new T.MeshStandardMaterial({color:0x5e4c39,roughness:.95}),{key:'alas_tnh',fpars:BUMP,frag:{map_fragment:'{vec4 a=texture2D(tNoise,vWPos.xz*.42),b=texture2D(tNoise,vWPos.xz*2.6),d=texture2D(tNoise,vWPos.xz*7.5);diffuseColor.rgb*=(.58+.56*a.r)*(.76+.46*b.g)*(.88+.24*d.b);}',normal_fragment_maps:'{vec2 q=vWPos.xz*2.3,a=dFdx(q),b=dFdy(q);float h=texture2D(tNoise,q).r*.034;normal=bmp_(normal,vec2(texture2D(tNoise,q+a).r*.034-h,texture2D(tNoise,q+b).r*.034-h));}'}});
+ TNH_D??=patch(new T.MeshStandardMaterial({color:0x473828,roughness:.97}),{key:'alas_tbd',fpars:BUMP,frag:{map_fragment:'{vec4 a=texture2D(tNoise,vWPos.xz*.55+vWPos.y*.9),b=texture2D(tNoise,vec2(vWPos.x+vWPos.z,vWPos.y*2.4)*1.9);diffuseColor.rgb*=(.54+.58*a.r)*(.74+.48*b.g);}',normal_fragment_maps:'{vec2 q=vec2(vWPos.x+vWPos.z,vWPos.y*1.8)*2.5,a=dFdx(q),b=dFdy(q);float h=texture2D(tNoise,q).r*.048;normal=bmp_(normal,vec2(texture2D(tNoise,q+a).r*.048-h,texture2D(tNoise,q+b).r*.048-h));}'}});
+ const G=new T.Group(),mk=(P,I,U_,m)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U_,2));g.setIndex(I);g.computeVertexNormals();const o=ms(g,m);G.add(o)};
+ // 1. Tapak tanah datar utama di bawah lantai tenda
+ {const P=[0,-.015,0],U_=[0,0],I=[];R.forEach(({x,z},i)=>{P.push(x,-.015,z);U_.push(x,z);if(i<n)I.push(0,i+2,i+1)});mk(P,I,U_,TNH)}
+ // 2. Bangun profil bertingkat (riser tebing tanah + tread pijakan tanah) per sudut keliling
+ const prof=R.map(({a,x,z,q,g},i)=>{
+  const dep=Math.max(0,-g),m_=.025+Math.min(.15,dep*.11);
+  const rings=[[1,-.015]]; // [scale, y]
+  let sc=1,yCur=-.015;
+  for(let st=0;st<steps;st++){
+   const f=(st+1)/steps,fPrev=st/steps;
+   const scOut=sc+m_*(.32+f*.14),scTread=scOut+m_*(.75+.15*(1-f));
+   const gEdge=W_(x*scTread,z*scTread);
+   const yTarget=st==steps-1?Math.min(gEdge-.18,yCur-.08):lerp(-.015,Math.min(gEdge-.03,-.04),f);
+   const jitter=noise(Math.cos(a)*4.1+st*2.7+t.x,Math.sin(a)*4.1+t.z);
+   const yStep=Math.min(yCur-.02,yTarget+jitter*.012);
+   // riser: turun curam dari (sc, yCur) ke (sR, yStep)
+   const sR=Math.max(sc+.006,scOut+jitter*.006);
+   rings.push([sR,yStep]);
+   // tread: pijakan datar keluar dari (sR, yStep) ke (sT, yStep - 0.015) kecuali tingkat terakhir yang menancap tanah
+   if(st<steps-1){
+    const sT=Math.max(sR+.012,scTread+jitter*.008),yTread=yStep-.015;
+    rings.push([sT,yTread]);
+    sc=sT;yCur=yTread;
+   }else{sc=sR;yCur=yStep}
+  }
+  return{x,z,q,rings};
+ });
+ prof[n]=prof[0];
+ // 3. Mesh pijakan datar (tread) dan tebing tanah (riser) dipisah materialnya agar garis undakan tegas & alami
+ const P_t=[],U_t=[],I_t=[],P_r=[],U_r=[],I_r=[];
+ const segs=prof[0].rings.length-1;
+ let accL=0;const Ls=[0];
+ for(let i=1;i<=n;i++){accL+=Math.hypot(R[i].x-R[i-1].x,R[i].z-R[i-1].z);Ls.push(accL)}
+ for(let sg=0;sg<segs;sg++){
+  const isRiser=sg%2===0;
+  const P=isRiser?P_r:P_t,U_=isRiser?U_r:U_t,I=isRiser?I_r:I_t;
+  const base=P.length/3;
+  for(let i=0;i<=n;i++){
+   const pr=prof[i],[s0,y0]=pr.rings[sg],[s1,y1]=pr.rings[sg+1];
+   P.push(pr.x*s0,y0,pr.z*s0,pr.x*s1,y1,pr.z*s1);
+   if(isRiser)U_.push(Ls[i]/1.2,y0/1.2,Ls[i]/1.2,y1/1.2);
+   else U_.push(pr.x*s0,pr.z*s0,pr.x*s1,pr.z*s1);
+   if(i<n){const a=base+i*2,b=a+2;I.push(a,b,a+1,b,b+1,a+1)}
+  }
+ }
+ if(I_r.length)mk(P_r,I_r,U_r,TNH_D);
+ if(I_t.length)mk(P_t,I_t,U_t,TNH);
+ // 4. Fungsi tinggi permukaan undakan untuk pijakan pemain (O(1) lookup)
+ G.userData.tinggi=(wx,wz)=>{
+  const dx=wx-t.x,dz=wz-t.z;if(dx*dx+dz*dz>22)return null;
+  const lx=dx*c-dz*s,lz=dx*s+dz*c;
+  const ang=(Math.atan2(lz/TD.B,lx/TD.A)+Math.PI*2)%(Math.PI*2);
+  const idx=Math.round(ang/(Math.PI*2)*n)%n,pr=prof[idx];
+  const rBase=Math.hypot(pr.x,pr.z)||1,rNow=Math.hypot(lx,lz),sc=rNow/rBase;
+  const rg=pr.rings,scMax=rg[rg.length-1][0];
+  if(sc>scMax)return null;
+  if(sc<=1)return t.y-.015;
+  for(let k=0;k<rg.length-1;k++){
+   const[s0,y0]=rg[k],[s1,y1]=rg[k+1];
+   if(sc<=s1){const f=clamp((sc-s0)/Math.max(1e-4,s1-s0));return t.y+lerp(y0,y1,f)}
+  }
+  return null;
+ };
+ G.position.set(t.x,t.y,t.z);G.rotation.y=t.yaw;return G}
