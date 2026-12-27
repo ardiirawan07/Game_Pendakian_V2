@@ -46,4 +46,47 @@ export class Sound{constructor(){this.on=true}
  kletak(v){this.noise(1250,.07,.24*v,'bandpass');this.c&&this.tone(620+Math.random()*120,380,.06,.05*v,'triangle')}
  isiBotol(d){if(!this.c)return;for(let i=0;i<d*24;i++){const q=i/(d*24);this.noise(700+q*q*2300+Math.random()*200,.07,.075,'bandpass',i/24);if(Math.random()<.4)this.tone(300+q*700,420+q*900,.04,.018,'sine',i/24)}}thud(){this.noise(260,.25,.7)}
  win(){if(this.c)[392,523,659,784].forEach((f,i)=>{this.tone(f,f,1.4,.06,'triangle',i*.17);this.tone(f*2,f*2,.9,.02,'sine',i*.17)})}
+ // efek suara pendorong repulsor gaya Iron Man: charge-up, dengung plasma & jet dinamis, sonic boost, & power-down
+ repulsorOn(){if(!this.c)return;
+  this.tone(210,1480,.42,.085,'sine',0);this.tone(420,2960,.38,.038,'triangle',.02);this.tone(115,620,.35,.045,'sawtooth',0);
+  this.tone(145,44,.28,.16,'sine',.14);this.noise(980,.36,.22,'bandpass',.12);this.noise(2400,.24,.10,'highpass',.15)}
+ repulsorOff(){if(!this.c)return;
+  this.tone(1320,170,.38,.075,'sine',0);this.tone(660,88,.34,.045,'triangle',.02);this.noise(1600,.26,.09,'bandpass',0)}
+ repulsorBoost(){if(!this.c)return;
+  this.tone(320,1750,.32,.075,'sine',0);this.tone(160,820,.26,.042,'sawtooth',0);this.tone(130,42,.24,.15,'sine',.03);
+  this.noise(1400,.42,.26,'bandpass',.02);this.noise(3400,.28,.11,'highpass',.04)}
+ fly(on,move=0,boost=0,vert=0){if(!this.c)return;const c=this.c,n=c.currentTime;
+  if(!this.fl){if(!on)return;
+   // 1) dengung plasma arc-reactor (sawtooth + triangle melewati bandpass resonan)
+   const o1=c.createOscillator(),o2=c.createOscillator(),hf=c.createBiquadFilter(),hg=c.createGain();
+   o1.type='sawtooth';o2.type='triangle';o1.frequency.value=128;o2.frequency.value=192;
+   hf.type='bandpass';hf.frequency.value=320;hf.Q.value=3.2;hg.gain.value=0;
+   o1.connect(hf);o2.connect(hf);hf.connect(hg).connect(this.out);o1.start();o2.start();
+   // 2) desing turbin ion frekuensi tinggi
+   const o3=c.createOscillator(),tg=c.createGain();
+   o3.type='sine';o3.frequency.value=640;tg.gain.value=0;o3.connect(tg).connect(this.out);o3.start();
+   // 3) deru jet supersonik (bandpass noise) & 4) getaran sub-bass pendorong (lowpass noise)
+   const mkN=(ty,f,q)=>{const s=c.createBufferSource();s.buffer=this.nb;s.loop=true;const fl=c.createBiquadFilter();fl.type=ty;fl.frequency.value=f;fl.Q.value=q;const g=c.createGain();g.gain.value=0;s.connect(fl).connect(g).connect(this.out);s.start();return{fl,g}};
+   const jet=mkN('bandpass',620,.85),sub=mkN('lowpass',150,.7);
+   this.fl={o1,o2,o3,hf,hg,tg,jet,sub,wasBoost:false};
+  }
+  const f=this.fl;
+  if(!on){
+   f.hg.gain.setTargetAtTime(0,n,.11);f.tg.gain.setTargetAtTime(0,n,.10);
+   f.jet.g.gain.setTargetAtTime(0,n,.12);f.sub.g.gain.setTargetAtTime(0,n,.12);
+   f.wasBoost=false;return;
+  }
+  const m=clamp(move),b=clamp(boost),v=clamp(Math.abs(vert));
+  const pwr=.35+m*.45+b*.65+v*.22;
+  if(b>.55&&!f.wasBoost){f.wasBoost=true;this.repulsorBoost()}else if(b<.2)f.wasBoost=false;
+  const f1=118+m*58+b*95+v*24,f3=580+m*360+b*680+v*160;
+  f.o1.frequency.setTargetAtTime(f1,n,.08);f.o2.frequency.setTargetAtTime(f1*1.503,n,.08);
+  f.hf.frequency.setTargetAtTime(280+m*220+b*420+v*110,n,.09);
+  f.hg.gain.setTargetAtTime(.058+pwr*.048,n,.09);
+  f.o3.frequency.setTargetAtTime(f3,n,.08);f.tg.gain.setTargetAtTime(.014+m*.014+b*.026+v*.010,n,.09);
+  f.jet.fl.frequency.setTargetAtTime(480+m*680+b*1050+v*240,n,.08);
+  f.jet.g.gain.setTargetAtTime(.085+m*.14+b*.24+v*.06,n,.09);
+  f.sub.fl.frequency.setTargetAtTime(125+m*55+b*90,n,.10);
+  f.sub.g.gain.setTargetAtTime(.11+m*.12+b*.18+v*.05,n,.10);
+ }
 }

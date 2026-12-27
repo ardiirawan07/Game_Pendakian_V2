@@ -95,15 +95,18 @@ export class Hiker{
   // tongkat pendaki
   this.poles=[];const pm=patch(new T.MeshStandardMaterial({color:0x9aa0a4,metalness:.85,roughness:.32}),{key:'pole'}),dk=patch(new T.MeshStandardMaterial({color:0x161616,roughness:.7}),{key:'poleb'});for(let i=0;i<2;i++){const g=new T.Group(),J_=new Map([[pm,[]],[dk,[]]]),c=(r1,r2,l,y,m)=>J_.get(m).push(new T.CylinderGeometry(r1,r2,l,10).translate(0,y,0));c(.0085,.0075,.64,-.375,pm);c(.0065,.005,.42,-.88,pm);c(.0155,.0135,.15,-.02,dk);c(.0175,.0155,.025,.062,dk);c(.0105,.0105,.05,-.66,dk);c(.004,.028,.016,-1.02,dk);c(.0035,.0015,.05,-1.105,pm);for(const[m,L]of J_){const o=new T.Mesh(mergeGeometries(L),m);o.castShadow=m==pm;g.add(o)}this.root.add(g);this.poles.push(g)}
   this.lamp=new T.Mesh(new T.CylinderGeometry(.016,.018,.02,16),new T.MeshStandardMaterial({color:0x222222,emissive:0xfff0d0,emissiveIntensity:0}));this.lamp.rotation.x=Math.PI/2;{const r=REST.head;this.lamp.position.set(0-r[0],1.70-r[1],.100-r[2]);bs.head.add(this.lamp)}
-  // pendorong repulsor gaya Iron Man di telapak tangan dan sol sepatu (hanya muncul saat mode terbang)
+  // pendorong repulsor gaya Iron Man (shader plasma HDR, shock diamond, halo emitter, & cahaya dinamis)
   this.jets=[];
-  const jCoreM=new T.MeshBasicMaterial({color:0xe8fbff,transparent:true,opacity:.92,blending:T.AdditiveBlending,depthWrite:false});
-  const jPlumeM=new T.MeshBasicMaterial({color:0x4ce4ff,transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-  const mkJet=(bn,x,y,z,r1,r2,len,rx,rz)=>{const g=new T.Group(),core=new T.Mesh(new T.SphereGeometry(r1*1.45,10,8),jCoreM),plume=new T.Mesh(new T.CylinderGeometry(r1,r2,len,10,1,true).translate(0,-len*.5,0),jPlumeM);g.add(core,plume);g.position.set(x,y,z);g.rotation.set(rx,0,rz);g.visible=false;bs[bn].add(g);this.jets.push({g,plume,baseLen:len})};
-  mkJet('haL',-.012,-.075,.006,.016,.048,.28,-.18,0);
-  mkJet('haR',.012,-.075,.006,.016,.048,.28,-.18,0);
-  mkJet('ftL',0,-.085,.055,.026,.078,.46,0,0);
-  mkJet('ftR',0,-.085,.055,.026,.078,.46,0,0);
+  this.jetU={uTime:{value:0},uPower:{value:0},uBoost:{value:0}};
+  const jv='varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}';
+  const jCoreM=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:this.jetU,vertexShader:jv,fragmentShader:'uniform float uTime,uPower,uBoost;varying vec3 vN,vV;void main(){float f=pow(max(dot(normalize(vN),normalize(vV)),0.),1.45);float fl=.88+.12*sin(uTime*58.+vN.x*9.);vec3 col=mix(vec3(.16,.88,2.6),vec3(2.8,3.8,5.2),pow(f,1.6));gl_FragColor=vec4(col*f*uPower*(1.+.45*uBoost)*fl,f*uPower);}'});
+  const mkPlumeM=(outer)=>new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{...this.jetU,uOuter:{value:outer}},vertexShader:jv,fragmentShader:`uniform float uTime,uPower,uBoost,uOuter;varying vec2 vUv;varying vec3 vN,vV;void main(){float s=1.-vUv.y;float fres=pow(abs(dot(normalize(vN),normalize(vV))),mix(.85,1.6,uOuter));float a=vUv.x*6.2831853;float t1=sin(s*14.-uTime*36.+sin(a*3.+uTime*10.)*.75);float t2=sin(s*28.-uTime*56.-cos(a*5.-uTime*14.)*.6);float turb=.74+.16*t1+.10*t2;float sh=pow(.5+.5*sin(s*mix(20.,30.,uBoost)-uTime*44.),4.)*smoothstep(.02,.14,s)*smoothstep(.92,.22,s);float env=smoothstep(0.,.06,s)*pow(max(1.-s,0.),mix(1.3,1.95,uOuter));vec3 cCore=vec3(2.6,3.5,4.8),cMid=vec3(.22,1.35,3.2),cTail=vec3(.05,.38,1.85);vec3 col=mix(cCore,cMid,smoothstep(0.,.38,s));col=mix(col,cTail,smoothstep(.32,1.,s));col+=vec3(1.5,2.2,3.4)*sh*(.55+.65*uBoost)*(1.-uOuter*.55);float inten=fres*env*turb*uPower*mix(1.15,.62,uOuter)*(1.+.5*uBoost);gl_FragColor=vec4(col*inten,clamp(inten,0.,1.));}`});
+  const jInM=mkPlumeM(0),jOutM=mkPlumeM(1);
+  const mkJet=(bn,x,y,z,r1,r2,len,rx,rz)=>{const g=new T.Group(),core=new T.Mesh(new T.SphereGeometry(r1*1.7,12,10),jCoreM),inner=new T.Mesh(new T.CylinderGeometry(r1*.68,r2*.26,len*.78,14,1,true).translate(0,-len*.39,0),jInM),outer=new T.Mesh(new T.CylinderGeometry(r1*1.12,r2*1.48,len*1.28,16,1,true).translate(0,-len*.64,0),jOutM);g.add(core,inner,outer);g.position.set(x,y,z);g.rotation.set(rx,0,rz);g.visible=false;bs[bn].add(g);this.jets.push({g,core,inner,outer,baseLen:len})};
+  mkJet('haL',-.012,-.075,.006,.016,.048,.32,-.18,0);
+  mkJet('haR',.012,-.075,.006,.016,.048,.32,-.18,0);
+  mkJet('ftL',0,-.085,.055,.026,.082,.54,0,0);
+  mkJet('ftR',0,-.085,.055,.026,.082,.54,0,0);
   this.init()}
  init(){this.ph=Math.random();this.spd=0;this.ngos=0;this.sit=0;this.yaw=0;this.air=0;this.lean=0;this.brace=0;this.roll=0;this.pos=this.root.position;this.t=Math.random()*9;this.L1=H(J.hip[0]-J.knee[0],J.hip[1]-J.knee[1],.012);this.L2=H(J.knee[1]-J.ank[1],.032);this.fy=[0,0];this.py=0;this.look=0;this.wave=0;this.stepCb=null;this.dip=0;this.jong=0;this.lie=0;this.tumble=0;this.duck=0;this.seat=0;this.packed=true;this.mk=0;this.mtl=false;this.jk=0;this.jkt=false;this.lg=0;this.np=0;this.fly=0;this.flyMove=0;this.flyVert=0;this.flyBoost=0}
  // pendaki lain yang agak jauh memakai bentuk ringan
@@ -179,10 +182,17 @@ export class Hiker{
   }
   if(this.jets){
    const on=FL>.04,fm=clamp(this.flyMove||0),fb=clamp(this.flyBoost||0),fv=mx(0,this.flyVert||0);
-   const pulse=.86+.14*Math.sin(this.t*42),pwr=FL*(.62+fm*.55+fb*.65+fv*.35)*pulse;
+   const pulse=.88+.08*Math.sin(this.t*46)+.04*Math.sin(this.t*79),pwr=FL*(.64+fm*.58+fb*.82+fv*.34)*pulse;
+   if(this.jetU){this.jetU.uTime.value=this.t;this.jetU.uPower.value=on?clamp(FL*(.78+fm*.28+fb*.42+fv*.18),0,1.65):0;this.jetU.uBoost.value=fb}
    for(let i=0;i<this.jets.length;i++){
     const jt=this.jets[i];jt.g.visible=on;
-    if(on){const sc=i<2?pwr*.85:pwr;jt.g.scale.set(1,clamp(sc,.25,2.2),1)}
+    if(on){
+     const k=i<2?pwr*.86:pwr*1.08,w=clamp(.92+fb*.28+.06*Math.sin(this.t*63+i*2),.75,1.45);
+     jt.inner.scale.set(w*.96,clamp(k,.28,2.5),w*.96);
+     jt.outer.scale.set(w,clamp(k*(1.05+fb*.25),.32,2.85),w);
+     const cs=clamp(.85+fb*.35+.12*Math.sin(this.t*54+i),.6,1.6);
+     jt.core.scale.setScalar(cs);
+    }
    }
   }
   /* kedipan acak, dan jari yang mengendur saat tidak memegang tongkat */if(this.rahang){this.kd=(this.kd??2)-dt;if(this.kd<-.17)this.kd=Math.random()<.18?.12:1.6+Math.random()*3.6;const k=this.kd<0?Math.sin(clamp(-this.kd/.17)*Math.PI):0;this.rahang.value.z=mx(k,this.lie>.9?1:0,ngos*(.28+tarikNapas*.17));const j=this.jari,g=this.genggam||this.aksi?this.aksi.jari||[.35,.45]:[np*.8,np*.8];j.x=damp(j.x,g[0],10,dt);j.y=damp(j.y,g[1],10,dt)}
@@ -192,5 +202,6 @@ export class Hiker{
    const o=_sp.setFromMatrixPosition(ua.matrixWorld).applyMatrix4(iv),p=_st.setFromMatrixPosition(b['sh'+s].matrixWorld).applyMatrix4(iv);p.x-=g*(this.seat?.0:.035);p.y+=this.seat?.085:.075;p.z+=this.seat?-.02:.075;p.sub(o);let d=mn(p.length(),(l1+l2)*.99);p.normalize();const c=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),e=_sz.set(g*.75,-1,-.15);e.addScaledVector(p,-e.dot(p)).normalize();const A=_sd.copy(p).multiplyScalar(c*l1).addScaledVector(e,Math.sqrt(1-c*c)*l1),B=p.multiplyScalar(d).sub(A).normalize();A.normalize();
    _qa.setFromUnitVectors(_sx.normalize().applyQuaternion(_qc),A).multiply(_qc);_qb.setFromUnitVectors(_sy.normalize().applyQuaternion(_qa),B).multiply(_qa);ua.quaternion.slerp(_sq.copy(_qc).invert().multiply(_qa),k);fa.quaternion.slerp(_sq.copy(_qa).invert().multiply(_qb),k);b['ha'+s].rotation.set(lerp(.12,.42,k),0,0);ua.updateMatrixWorld(true)}}
  headPos(o){return this.b.head.getWorldPosition(o)}
+ jetNozzles(out){if(!this.jets)return 0;let n=0;for(let i=0;i<this.jets.length;i++){const g=this.jets[i].g;if(!g.visible)continue;const o=out[n]||(out[n]={p:new T.Vector3(),d:new T.Vector3(),hand:i<2});g.getWorldPosition(o.p);o.d.set(0,-1,0).transformDirection(g.matrixWorld).normalize();o.hand=i<2;n++}return n}
 }
 const LENGAN=['uaL','faL','haL','uaR','faR','haR'],_sd=new T.Vector3(),_sp=new T.Vector3(),_st=new T.Vector3(),_sx=new T.Vector3(),_sy=new T.Vector3(),_sz=new T.Vector3(),_sq=new T.Quaternion(),_qa=new T.Quaternion(),_qb=new T.Quaternion(),_qc=new T.Quaternion(),_sm=new T.Matrix4();const _kr=new T.Quaternion(),_kq=new T.Quaternion(),_kd=new T.Vector3(),_ke=new T.Vector3();const _m=new T.Matrix4(),_e=new T.Quaternion(),_eu=new T.Euler();const _qt=new T.Quaternion(),_et=new T.Euler();

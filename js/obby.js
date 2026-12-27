@@ -262,7 +262,7 @@ function ukirJurang(W,O,pts,ti0,ti1,sd){
  }
  // perbarui tinggi dasar (bh) tiap waypoint setelah jurang diukir agar tiang/tunggul menancap sampai dasar jurang!
  for(let k=1;k<pts.length-1;k++)pts[k].bh=W.h(pts[k].x,pts[k].z);
- return{pts:pts.map(p=>({x:p.x,z:p.z,rimY:p.origBh})),cum,totalL,ti0,ti1};
+ return{pts:pts.map(p=>({x:p.x,z:p.z,rimY:Math.min(p.origBh,p.y-1.15)})),cum,totalL,ti0,ti1};
 }
 
 // pasang pagar penghalang di sisi kiri-kanan tepi jurang mengikuti kontur tanah (berhenti otomatis bila dekat jalur lain/ladang/lintasan obby)
@@ -431,9 +431,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
    // bagi ruas menjadi 3 jeda seimbang: Pos A -> Obby 1 (~22%), Obby 1 -> Obby 2 (jauh & lega), Obby 2 -> Pos B (~22%)
    const prefLo=sub==0?lo:clamp(Math.round(lerp(lo,hi,.64)),lo,hi);
-   const prefHi=sub==0?clamp(Math.round(lerp(lo,hi,liftLereng?.39:.36)),lo,hi):hi;
-   // CP 9-10 mengikuti tanjakan hingga punggung bukit sebelum Pos 3.
-   const mid=clamp(Math.round(lerp(lo,hi,liftLereng?.37:sub==0?.22:.78)),lo,hi);
+   const prefHi=sub==0?clamp(Math.round(lerp(lo,hi,liftLereng?.48:.36)),lo,hi):hi;
+   // CP 9-10 membentang tinggi di punggung bukit sebelum Pos 3 agar semua lift lega di atas jurang.
+   const mid=clamp(Math.round(lerp(lo,hi,liftLereng?.45:sub==0?.22:.78)),lo,hi);
    const minGapTi=Math.max(24,Math.floor((availSpan-span*2)*.34));
    const searchDirs=sub==0?[-1,1]:[1,-1];
    let best=-1;
@@ -491,7 +491,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     const f=k/totalSteps;
     // mulai di altar tinggi (+0.95m), lalu naik dramatis sampai +2.0m..+3.0m di atas lereng gunung
     const arc=Math.sin(f*Math.PI);
-    const targetLift=liftLereng?.95+.38*(1-f)+.24*arc:.95+arc*lerp(1.35,2.05,diff);
+    const targetLift=liftLereng?1.55+.45*arc:.95+arc*lerp(1.35,2.05,diff);
     let lat=0;
     if(k>0&&k<totalSteps){
      if(th.id=='tunggul'||th.id=='kombo'||th.id=='puncak')lat=(k%2?1:-1)*lerp(.26,.38,diff);
@@ -511,16 +511,17 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     pts.push({ti,x,z,y,bh,origBh:bh,yaw,nx:tnx,nz:tnz,dx:td[0],dz:td[1]});
    }
    if(liftLereng&&pts.length>2){
-    // pastikan setiap langkah antar lift di CP 9-10 selalu nyaman dilompati dua arah (<=0.68 m)
-    pts[0].y=pts[0].bh+.95;
-    pts[pts.length-1].y=pts[pts.length-1].bh+.95;
+    // pastikan semua lift CP 9-10 tetap tinggi di atas kontur asli & nyaman dilompati dua arah (<=0.68 m)
+    pts[0].y=pts[0].origBh+.95;
+    pts[pts.length-1].y=pts[pts.length-1].origBh+.95;
+    for(let k=1;k<pts.length-1;k++)pts[k].y=Math.max(pts[k].y,pts[k].origBh+1.45);
     const maxDy=.68;
-    for(let pass=0;pass<6;pass++){
+    for(let pass=0;pass<8;pass++){
      for(let k=1;k<pts.length-1;k++){
-      pts[k].y=clamp(pts[k].y,pts[k-1].y-maxDy,pts[k-1].y+maxDy);
-     }
-     for(let k=pts.length-2;k>=1;k--){
-      pts[k].y=clamp(pts[k].y,pts[k+1].y-maxDy,pts[k+1].y+maxDy);
+      const floor=pts[k].origBh+1.40;
+      const hiY=Math.min(pts[k-1].y+maxDy,pts[k+1].y+maxDy);
+      const loY=Math.max(pts[k-1].y-maxDy,pts[k+1].y-maxDy,floor);
+      pts[k].y=loY<=hiY?clamp(pts[k].y,loY,hiY):loY;
      }
     }
    }

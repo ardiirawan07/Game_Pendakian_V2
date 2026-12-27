@@ -161,7 +161,7 @@ export class DevConsole{
 
   if(cmd=='help'||cmd=='?'){
    this.log('Perintah Developer Console:','ok');
-   this.log('  fly [on|off|kecepatan]  — aktifkan/matikan terbang (Spasi naik, C/Ctrl turun, Shift cepat)');
+   this.log('  fly [on|off|kecepatan]  — aktifkan/matikan terbang (Spasi naik, C turun, Shift cepat)');
    this.log('  speed <angka>           — atur kecepatan terbang (4–80 m/s)');
    this.log('  tp basecamp | puncak    — teleport ke basecamp atau puncak');
    this.log('  tp pos <nomor/nama>     — teleport ke pos/camp (mis. tp pos 1, tp pos 2, tp camp)');
@@ -184,7 +184,7 @@ export class DevConsole{
    if(!arg){
     const next=!this.api.isFly();
     this.api.setFly(next);
-    this.log(`Mode terbang ${next?'AKTIF':'MATI'} (${this.api.flySpeed()} m/s). Spasi naik, C/Ctrl turun, Shift cepat.`,next?'ok':'info');
+    this.log(`Mode terbang ${next?'AKTIF':'MATI'} (${this.api.flySpeed()} m/s). Spasi naik, C turun, Shift cepat.`,next?'ok':'info');
    }else if(/^(on|1|aktif|true)$/i.test(arg)){
     this.api.setFly(true);
     this.log(`Mode terbang AKTIF (${this.api.flySpeed()} m/s).`,'ok');
