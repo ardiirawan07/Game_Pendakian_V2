@@ -70,18 +70,24 @@
  <div id="tags" aria-hidden="true"><div id="own-developer-tag" class="tag" hidden><span class="developer-title"></span><b></b></div></div>
  <div id="hl"><div id="alt" class="gl"><div><b id="mdpl">0</b><span>mdpl</span></div><p id="cw"><em id="clock"></em><em id="wx"></em></p></div><div id="stats" class="gl"></div></div>
  <div id="hr"><div id="obj" class="gl"><span id="objn"></span><b id="objd"></b><i><u id="objp"></u></i><canvas id="prof" height="80"></canvas></div>
-  <div id="tb"><button class="ic gl" id="more" aria-label="Jeda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11M15 6.5v11"/></svg></button><div id="mo" class="gl"><button data-k="KeyI">Ransel</button><button data-k="KeyQ">Minum</button><button data-k="KeyF">Makan</button><button data-k="KeyK">Jaket</button><button data-k="KeyU">Api unggun</button><button data-k="KeyR">Duduk</button><button data-k="KeyT">Rebahan</button><button data-k="KeyJ">Jas hujan</button><button data-k="KeyL">Senter</button><button data-k="KeyP">Foto</button><button data-k="KeyZ">Gendong</button><button data-k="KeyG">Melambai</button></div></div></div>
+  <div id="tb"><button class="ic gl" id="more" aria-label="Jeda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11M15 6.5v11"/></svg></button><div id="mo" class="gl"><button data-k="KeyI">Ransel</button><button data-k="KeyQ">Minum</button><button data-k="KeyF">Makan</button><button data-k="KeyK">Jaket</button><button data-k="KeyU">Api unggun</button><button data-k="KeyR">Duduk</button><button data-k="KeyT">Rebahan</button><button data-k="KeyJ">Jas hujan</button><button data-k="KeyL">Senter</button><button data-k="KeyP">Foto</button><button data-k="KeyZ">Gendong</button><button data-k="KeyG">Melambai</button></div></div>
+  <button id="dev-btn" class="gl" type="button" hidden aria-label="Buka Developer Console">&gt;_ Dev</button>
+  <div id="dev-fly-hint" class="gl" hidden>Mode Terbang · Spasi naik · C turun · Shift cepat</div></div>
  <div id="toast" class="gl" role="status"></div><div id="act" class="gl" hidden><kbd>E</kbd><span></span><kbd class="dx">X</kbd><em class="dx">Bongkar</em></div>
- <button id="dev-btn" class="gl" type="button" hidden aria-label="Buka Developer Console">&gt;_ Dev</button>
- <div id="dev-fly-hint" class="gl" hidden>Mode Terbang · Spasi naik · C turun · Shift cepat</div>
  <section id="dev-console" class="gl" hidden role="region" aria-label="Developer Console">
   <header>
    <div class="dev-head"><b>DEV CONSOLE</b><small id="dev-status"></small></div>
    <button id="dev-close" class="ic" type="button" aria-label="Tutup console">&times;</button>
   </header>
   <div id="dev-quick"></div>
+  <div id="dev-tpbar">
+   <select id="dev-cp-sel" aria-label="Pilih checkpoint"></select>
+   <button id="dev-cp-go" class="dev-act" type="button">TP CP</button>
+   <select id="dev-pl-sel" aria-label="Pilih player"></select>
+   <button id="dev-pl-go" class="dev-act" type="button">TP Player</button>
+  </div>
   <div id="dev-out" role="log" aria-live="polite"></div>
-  <form id="dev-form"><span>&gt;</span><input id="dev-in" type="text" placeholder="Ketik perintah (help, fly, tp puncak, players, radar)…" autocomplete="off" spellcheck="false" aria-label="Perintah developer"></form>
+  <form id="dev-form"><span>&gt;</span><input id="dev-in" type="text" placeholder="Ketik perintah (help, fly, tp cp 1, tp player, radar)…" autocomplete="off" spellcheck="false" aria-label="Perintah developer"></form>
  </section>
  <div id="tn" class="gl" role="toolbar" aria-label="Di dalam tenda" hidden></div>
  <div id="bal" class="gl" hidden><span>Jaga keseimbangan</span><div><i></i></div><small><kbd>A</kbd><kbd>D</kbd></small></div>

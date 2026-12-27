@@ -421,9 +421,11 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    const compact=availSpan<75;
    const jembatanPrau=M.id==='prau'&&ord===1&&th.id==='jembatan';
    const tunggulPrau=M.id==='prau'&&ord===2&&th.id==='tunggul';
-   const langkahRata=jembatanPrau||tunggulPrau||jalurAngin||liftLereng;
-   const nPieces=liftLereng?16:langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
-   const stepTi=liftLereng?1.85:jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
+   const rakitPrau=M.id==='prau'&&ord===5&&th.id==='rakit';
+   const obbyAtas=ord>=6;
+   const langkahRata=jembatanPrau||tunggulPrau||jalurAngin||liftLereng||rakitPrau||obbyAtas;
+   const nPieces=liftLereng?16:rakitPrau?12:obbyAtas?(availSpan<75?9:availSpan<95?10:12):langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
+   const stepTi=liftLereng||rakitPrau?1.85:obbyAtas?(isLong?1.95:1.85):jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
    const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
    const span=Math.ceil(totalSteps*stepTi)+2;
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
@@ -510,13 +512,13 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     curH=y;
     pts.push({ti,x,z,y,bh,origBh:bh,yaw,nx:tnx,nz:tnz,dx:td[0],dz:td[1]});
    }
-   if(liftLereng&&pts.length>2){
-    // pastikan semua lift CP 9-10 tetap tinggi di atas kontur asli & nyaman dilompati dua arah (<=0.68 m)
+   if((liftLereng||rakitPrau||obbyAtas)&&pts.length>2){
+    // pastikan semua pijakan tetap tinggi di atas kontur asli & beda tinggi terdistribusi merata di semua langkah
     pts[0].y=pts[0].origBh+.95;
     pts[pts.length-1].y=pts[pts.length-1].origBh+.95;
     for(let k=1;k<pts.length-1;k++)pts[k].y=Math.max(pts[k].y,pts[k].origBh+1.45);
-    const maxDy=.68;
-    for(let pass=0;pass<8;pass++){
+    const maxDy=Math.max(.68,Math.abs(pts[pts.length-1].y-pts[0].y)/(pts.length-1)+.06);
+    for(let pass=0;pass<20;pass++){
      for(let k=1;k<pts.length-1;k++){
       const floor=pts[k].origBh+1.40;
       const hiY=Math.min(pts[k-1].y+maxDy,pts[k+1].y+maxDy);

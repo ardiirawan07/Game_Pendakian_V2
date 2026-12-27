@@ -13,6 +13,7 @@ const QUICK=[
  ['Basecamp','tp basecamp'],
  ['Puncak','tp puncak'],
  ['Pos','pos'],
+ ['Checkpoint','cp'],
  ['Players','players'],
  ['Help','help']
 ];
@@ -25,6 +26,7 @@ export class DevConsole{
   this.hist=[];
   this.hIdx=-1;
   this.built=false;
+  this.refreshTimer=0;
  }
 
  mount(){
@@ -37,6 +39,10 @@ export class DevConsole{
   this.form=$('#dev-form');
   this.flyHint=$('#dev-fly-hint');
   this.statusEl=$('#dev-status');
+  this.cpSel=$('#dev-cp-sel');
+  this.cpGo=$('#dev-cp-go');
+  this.plSel=$('#dev-pl-sel');
+  this.plGo=$('#dev-pl-go');
   const quick=$('#dev-quick');
   if(quick){
    quick.textContent='';
@@ -47,9 +53,18 @@ export class DevConsole{
     quick.append(b);
    }
   }
+  if(this.cpGo)this.cpGo.onclick=()=>{
+   const v=this.cpSel?.value;
+   if(v)this.run(`tp cp ${v}`);
+  };
+  if(this.plGo)this.plGo.onclick=()=>{
+   const v=this.plSel?.value;
+   if(v)this.run(`tp player ${v}`);
+  };
   if(this.btn)this.btn.onclick=()=>{this.btn.blur();this.toggle()};
   const close=$('#dev-close');
   if(close)close.onclick=()=>this.setOpen(false);
+  addEventListener('resize',()=>this.updateLayout());
   if(this.form)this.form.onsubmit=e=>{
    e.preventDefault();
    const raw=this.input.value.trim();
@@ -99,6 +114,96 @@ export class DevConsole{
   if(this.statusEl){
    this.statusEl.textContent=`FLY ${fly?'ON':'OFF'} (${this.api.flySpeed()} m/s) · RADAR ${radar?'ON':'OFF'}`;
   }
+  if(this.open)this.updateLayout();
+ }
+
+ updateLayout(){
+  if(!this.panel||!this.open)return;
+  const vw=window.innerWidth||1280,vh=window.innerHeight||720;
+  const hr=$('#hr');
+  const keys=$('#keys');
+  const tr=$('#tr');
+  const hrR=hr?hr.getBoundingClientRect():null;
+  const pad=Math.max(12,Math.round(Math.min(32,vw*0.024)));
+  const top=hrR&&hrR.height>0?Math.ceil(hrR.bottom+8):pad+160;
+  let right=pad;
+  let bottomLimit=vh-pad;
+  const keysVis=keys&&getComputedStyle(keys).display!=='none';
+  const trVis=tr&&getComputedStyle(tr).display!=='none';
+  if(keysVis){
+   const kR=keys.getBoundingClientRect();
+   if(kR.height>0){
+    const gap=kR.top-top-10;
+    if(gap>=220){
+     bottomLimit=Math.floor(kR.top-10);
+    }else{
+     right=Math.ceil(vw-kR.left+10);
+     bottomLimit=vh-pad;
+    }
+   }
+  }else if(trVis){
+   const tR=tr.getBoundingClientRect();
+   if(tR.height>0){
+    const gap=tR.top-top-10;
+    if(gap>=190)bottomLimit=Math.floor(tR.top-10);
+   }
+  }
+  const maxH=Math.max(180,Math.min(410,bottomLimit-top));
+  this.panel.style.setProperty('--dev-top',`${top}px`);
+  this.panel.style.setProperty('--dev-r',`${right}px`);
+  this.panel.style.setProperty('--dev-maxh',`${maxH}px`);
+ }
+
+ refreshLists(){
+  if(!this.open||!this.active||!this.api.inPlay())return;
+  if(this.cpSel){
+   const cps=this.api.checkpoints?.()||[];
+   const prev=this.cpSel.value;
+   this.cpSel.textContent='';
+   if(!cps.length){
+    const o=el('option','','Tidak ada checkpoint');
+    o.value='';
+    this.cpSel.append(o);
+    this.cpSel.disabled=true;
+    if(this.cpGo)this.cpGo.disabled=true;
+   }else{
+    for(const c of cps){
+     const o=el('option','',`CP ${c.num} · ${c.label} (${fmtNum(c.mdpl)} mdpl)`);
+     o.value=String(c.num);
+     this.cpSel.append(o);
+    }
+    if(prev&&cps.some(c=>String(c.num)===prev))this.cpSel.value=prev;
+    this.cpSel.disabled=false;
+    if(this.cpGo)this.cpGo.disabled=false;
+   }
+  }
+  if(this.plSel){
+   const peers=(this.api.players?.()||[]).filter(p=>p.on&&p.init);
+   const prev=this.plSel.value;
+   this.plSel.textContent='';
+   if(!this.api.inRoom()){
+    const o=el('option','','Mode solo (tidak ada player lain)');
+    o.value='';
+    this.plSel.append(o);
+    this.plSel.disabled=true;
+    if(this.plGo)this.plGo.disabled=true;
+   }else if(!peers.length){
+    const o=el('option','','Belum ada player lain di room');
+    o.value='';
+    this.plSel.append(o);
+    this.plSel.disabled=true;
+    if(this.plGo)this.plGo.disabled=true;
+   }else{
+    for(const p of peers){
+     const o=el('option','',`${p.name} (${fmtDist(p.dist)} · ${fmtNum(p.mdpl)} mdpl)`);
+     o.value=p.name;
+     this.plSel.append(o);
+    }
+    if(prev&&peers.some(p=>p.name===prev))this.plSel.value=prev;
+    this.plSel.disabled=false;
+    if(this.plGo)this.plGo.disabled=false;
+   }
+  }
  }
 
  toggle(){
@@ -112,12 +217,16 @@ export class DevConsole{
   if(this.open===want){this.updateBadges();return}
   this.open=want;
   if(this.panel)this.panel.hidden=!want;
+  if(this.refreshTimer){clearInterval(this.refreshTimer);this.refreshTimer=0}
   if(want){
    this.api.onOpen?.();
    if(this.out&&!this.out.childElementCount){
     this.log('Developer Console aktif. Ketik "help" untuk daftar perintah.','ok');
    }
+   this.refreshLists();
    this.updateBadges();
+   requestAnimationFrame(()=>this.updateLayout());
+   this.refreshTimer=setInterval(()=>this.refreshLists(),1200);
    setTimeout(()=>this.input?.focus(),0);
   }else{
    this.input?.blur();
@@ -165,9 +274,11 @@ export class DevConsole{
    this.log('  speed <angka>           — atur kecepatan terbang (4–80 m/s)');
    this.log('  tp basecamp | puncak    — teleport ke basecamp atau puncak');
    this.log('  tp pos <nomor/nama>     — teleport ke pos/camp (mis. tp pos 1, tp pos 2, tp camp)');
-   this.log('  tp <nama_player>        — teleport ke pemain di room');
+   this.log('  tp cp <nomor>           — teleport ke checkpoint obby (mis. tp cp 1, tp cp 9)');
+   this.log('  tp player <nama>        — teleport ke pemain di room');
    this.log('  tp <x> <y> <z>          — teleport ke koordinat langsung');
    this.log('  pos                     — daftar semua pos, camp, basecamp & puncak');
+   this.log('  cp                      — daftar semua checkpoint obby beserta tombol TP');
    this.log('  players                 — lihat lokasi semua pemain (jarak, mdpl, pos terdekat)');
    this.log('  radar [on|off]          — tampilkan semua pemain di layar & peta dari jarak mana saja');
    this.log('  where                   — lihat koordinat dan ketinggian kamu saat ini');
@@ -242,6 +353,20 @@ export class DevConsole{
    return true;
   }
 
+  if(cmd=='cp'||cmd=='checkpoint'||cmd=='checkpoints'||cmd=='listcp'){
+   const cps=this.api.checkpoints?.()||[];
+   if(!cps.length){
+    this.log(`Tidak ada checkpoint obby di Gunung ${this.api.mountainName()}.`,'warn');
+    return true;
+   }
+   this.log(`Daftar checkpoint di Gunung ${this.api.mountainName()} (${cps.length} CP):`,'ok');
+   for(const c of cps){
+    const tag=c.isEnd?'AKHIR':'AWAL';
+    this.log(`  [CP ${c.num}] ${c.label} (${tag}) · ${fmtNum(c.mdpl)} mdpl (${fmtDist(c.dist)})`,'info',{label:'TP',cmd:`tp cp ${c.num}`});
+   }
+   return true;
+  }
+
   if(cmd=='players'||cmd=='who'||cmd=='list'){
    const info=this.api.where();
    const peers=this.api.players();
@@ -279,7 +404,7 @@ export class DevConsole{
 
  handleTp(arg){
   if(!arg){
-   this.log('Gunakan: tp basecamp | tp puncak | tp pos <nomor/nama> | tp <nama_player> | tp <x> <y> <z>','err');
+   this.log('Gunakan: tp basecamp | tp puncak | tp pos <nomor/nama> | tp cp <nomor> | tp player <nama> | tp <x> <y> <z>','err');
    return false;
   }
   const nums=arg.split(/\s+/).map(Number);
@@ -292,9 +417,21 @@ export class DevConsole{
   const lower=arg.toLowerCase().trim();
   const list=this.api.positions();
 
-  // Explicit player prefix: tp player <name>
-  if(/^player\s+/.test(lower)){
-   return this.tpToPlayer(arg.replace(/^player\s+/i,'').trim());
+  // Explicit checkpoint: tp cp [nomor] / tp checkpoint [nomor] / tp cp9
+  if(/^(?:cp|checkpoint|checkpoints)$/.test(lower)){
+   return this.run('cp');
+  }
+  const cpMatch=lower.match(/^(?:cp|checkpoint)\s*(\d+)$/);
+  if(cpMatch){
+   return this.tpToCp(Number(cpMatch[1]));
+  }
+
+  // Explicit player prefix: tp player [name]
+  if(/^(?:player|players|pemain)$/.test(lower)){
+   return this.run('players');
+  }
+  if(/^(?:player|pemain)\s+/.test(lower)){
+   return this.tpToPlayer(arg.replace(/^(?:player|pemain)\s+/i,'').trim());
   }
 
   // Basecamp / Puncak shortcuts
@@ -349,8 +486,22 @@ export class DevConsole{
    return false;
   }
 
-  this.log(`Tujuan "${arg}" tidak ditemukan. Ketik "pos" atau "players" untuk melihat daftar.`,'err');
+  this.log(`Tujuan "${arg}" tidak ditemukan. Ketik "pos", "cp", atau "players" untuk melihat daftar.`,'err');
   return false;
+ }
+
+ tpToCp(num){
+  const cps=this.api.checkpoints?.()||[];
+  const target=cps.find(c=>c.num===num);
+  if(!target){
+   const max=cps.length?cps[cps.length-1].num:0;
+   this.log(max?`Checkpoint ${num} tidak ditemukan (tersedia CP 1–${max}).`:'Tidak ada checkpoint di gunung ini.','err');
+   return false;
+  }
+  this.api.tpCp(target);
+  this.log(`Teleport ke Checkpoint ${target.num} — ${target.label} (${fmtNum(target.mdpl)} mdpl).`,'ok');
+  this.refreshLists();
+  return true;
  }
 
  tpToPlayer(query,silentMiss=false){
@@ -362,6 +513,7 @@ export class DevConsole{
    const target=matches[0];
    this.api.tpPlayer(target);
    this.log(`Teleport ke pemain ${target.name} (${fmtNum(target.mdpl)} mdpl).`,'ok');
+   this.refreshLists();
    return true;
   }
   if(matches.length>1){
