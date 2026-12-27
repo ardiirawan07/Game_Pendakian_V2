@@ -422,8 +422,8 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    const jembatanPrau=M.id==='prau'&&ord===1&&th.id==='jembatan';
    const tunggulPrau=M.id==='prau'&&ord===2&&th.id==='tunggul';
    const langkahRata=jembatanPrau||tunggulPrau||jalurAngin||liftLereng;
-   const nPieces=liftLereng?14:langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
-   const stepTi=liftLereng?1.25:jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
+   const nPieces=liftLereng?16:langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
+   const stepTi=liftLereng?1.85:jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
    const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
    const span=Math.ceil(totalSteps*stepTi)+2;
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
@@ -502,13 +502,27 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     let y=bh+targetLift;
     if(k>0){
      // jaga lonjakan vertikal selalu nyaman dilompati tanpa sprint
-     const maxStep=isLong?.68:.40;
+     const maxStep=isLong?.68:liftLereng?.48:.40;
      if(y-curH>maxStep)y=curH+maxStep;
      if(y-curH<-.85)y=curH-.85;
      if(y<bh+.95)y=bh+.98;
     }
     curH=y;
     pts.push({ti,x,z,y,bh,origBh:bh,yaw,nx:tnx,nz:tnz,dx:td[0],dz:td[1]});
+   }
+   if(liftLereng&&pts.length>2){
+    // pastikan setiap langkah antar lift di CP 9-10 selalu nyaman dilompati dua arah (<=0.68 m)
+    pts[0].y=pts[0].bh+.95;
+    pts[pts.length-1].y=pts[pts.length-1].bh+.95;
+    const maxDy=.68;
+    for(let pass=0;pass<6;pass++){
+     for(let k=1;k<pts.length-1;k++){
+      pts[k].y=clamp(pts[k].y,pts[k-1].y-maxDy,pts[k-1].y+maxDy);
+     }
+     for(let k=pts.length-2;k>=1;k--){
+      pts[k].y=clamp(pts[k].y,pts[k+1].y-maxDy,pts[k+1].y+maxDy);
+     }
+    }
    }
 
    const ti0=pts[0].ti,ti1=pts.at(-1).ti;
@@ -678,8 +692,8 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
     }else if(kind=='dahan'){
      // DEK KAYU GANTUNG NAIK-TURUN DI ANTARA TIANG BAMBU/KAYU TINGGI
-     const rad=liftLereng?1.02:lerp(.88,.76,diff);
-     const ampY=liftLereng?.42:lerp(.24,.38,diff),spd=liftLereng?1.02:lerp(1.2,1.75,diff);
+     const rad=liftLereng?.96:lerp(.88,.76,diff);
+     const ampY=liftLereng?.64:lerp(.24,.38,diff),spd=liftLereng?.94:lerp(1.2,1.75,diff);
      const grp=new T.Group(),kt=new Kit();
      if(liftLereng){
       const deck=new T.Mesh(new T.CylinderGeometry(rad,rad,.085,16),om.gelap);

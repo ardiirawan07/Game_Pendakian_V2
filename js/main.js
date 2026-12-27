@@ -501,7 +501,8 @@ function play(dt){S.tapakanObby=null;if(S.down)return downStep(dt);if(S.cine)ret
   let ix=(k('KeyD')||k('ArrowRight')?1:0)-(k('KeyA')||k('ArrowLeft')?1:0)+joy.x,iz=(k('KeyW')||k('ArrowUp')?1:0)-(k('KeyS')||k('ArrowDown')?1:0)-joy.y;
   const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
   const iy=(k('Space')?1:0)-(k('KeyC')||k('ControlLeft')||k('ControlRight')?1:0);
-  const spd=(S.devFlySpd||16)*(k('ShiftLeft')||k('ShiftRight')?2.2:1);
+  const boost=k('ShiftLeft')||k('ShiftRight');
+  const spd=(S.devFlySpd||16)*(boost?2.2:1);
   if(il>.08){
    const a=cam.yaw+Math.atan2(-ix,iz);
    let d=((a-me.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
@@ -511,12 +512,17 @@ function play(dt){S.tapakanObby=null;if(S.down)return downStep(dt);if(S.cine)ret
   }
   p.y=clamp(p.y+iy*spd*.8*dt,ground(p.x,p.z)+.15,W.y1+420);
   me.spd=damp(me.spd,il>.08?Math.min(5,spd*.22):0,8,dt);
+  me.fly=damp(me.fly||0,1,8,dt);
+  me.flyMove=damp(me.flyMove||0,il>.08?il:0,6,dt);
+  me.flyVert=damp(me.flyVert||0,iy,6,dt);
+  me.flyBoost=damp(me.flyBoost||0,il>.08&&boost?1:0,6,dt);
   me.air=damp(me.air,1,10,dt);me.sit=me.lie=me.duck=me.brace=me.roll=0;vy=0;air=true;
   const nr=W.near(p.x,p.z,S.hint);S.hint=nr.i;aturSisiObby(S.hint);
   S.sv=(S.sv||0)+dt;if(S.sv>12){S.sv=0;save()}
   return;
  }
  if(S.devFly&&!isDeveloper())setDevFly(false,true);
+ me.fly=damp(me.fly||0,0,10,dt);me.flyMove=damp(me.flyMove||0,0,10,dt);me.flyVert=damp(me.flyVert||0,0,10,dt);me.flyBoost=damp(me.flyBoost||0,0,10,dt);
  let ix=(k('KeyD')||k('ArrowRight')?1:0)-(k('KeyA')||k('ArrowLeft')?1:0)+joy.x,iz=(k('KeyW')||k('ArrowUp')?1:0)-(k('KeyS')||k('ArrowDown')?1:0)-joy.y;const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}const moving=il>.12&&!S.busy;if(moving&&S.rest)stand();const lowT=S.near=props.lows.find(l=>Math.hypot(l.x-p.x,l.z-p.z)<4.2),under=lowT&&Math.abs((p.x-lowT.x)*lowT.cx+(p.z-lowT.z)*lowT.cz)<lowT.L&&Math.abs(-(p.x-lowT.x)*lowT.cz+(p.z-lowT.z)*lowT.cx)<.8&&me.duck>.4;
  const brace=k('KeyC')&&!air;const nr=W.near(p.x,p.z,S.hint);S.hint=nr.i;const tp=W.trail[nr.i],n=W.normal(p.x,p.z,_n);const f=[Math.sin(me.yaw),Math.cos(me.yaw)];const slope=-(n[0]*f[0]+n[2]*f[1])/n[1];const sand=W.m(p.x,p.z,2),al=clamp((p.y-W.y0)/(W.y1-W.y0)),w=weight();const dark=U.uNight.value>.6&&!g.lamp;
  const mkn=sibuk(),carrying=S.carry?.mode=='carrier',run=k('ShiftLeft')&&g.stam>4&&!brace&&!mkn&&!carrying;const onObbyNow=!!S.obbyPl||(air&&S.onObby>=0);const effSlope=onObbyNow?0:slope;let sp=run?5.0:2.4;if(carrying)sp*=.78;sp*=effSlope>0?Math.exp(-effSlope*.8):1-Math.min(.35,-effSlope*.35);sp*=1-(w-3)*.021;if(!onObbyNow)sp*=1-sand*.28*(slope>0?1:-.25);if(g.stam<12)sp*=.62;if(nr.dist>9&&!onObbyNow)sp*=.72;if(dark&&!onObbyNow)sp*=.6;if(under||brace&&lowT)sp*=.5;else if(brace)sp*=.12;const pudIn=!onObbyNow&&W.pudAt(p.x,p.z)>.05;if(pudIn)sp*=.82;if(S.stum>0)sp*=.15;const onB=!low&&onBridge(p.x,p.z);if(onB)sp=Math.min(sp,1.5);if(mkn){sp=Math.min(sp,1.25);if(moving)S.skA=false}
@@ -617,7 +623,7 @@ function sorot(dt){const on=S.mode=='play'&&S.skA&&!S.photo&&!S.down&&sibuk()&&a
 function lepasSorot(){if(!S.skA||!(S.skK>.01)){S.skA=false;return}cam.yaw+=S.skO||0;cam.pitch=lerp(cam.pitch,S.isi?.20:.05,S.skK);S.skA=false;S.skK=0}
 function camera(dt){const c=gfx.cam;if(S.mode=='menu'){{const b=Math.atan2(S.mv.dx,S.mv.dz)+(S.lihat&&!$('#s2').hidden?2.75:0);me.yaw=damp(me.yaw,b,3.2,dt)}const m=S.mv,t=S.t*.05,a=Math.atan2(m.dx,m.dz)+Math.PI+.42+Math.sin(t)*.16,pt=view.w<view.h,D=3.9;const rx=Math.cos(a),rz=-Math.sin(a);const tx=me.pos.x-rx*1.05*(view.w>600?1:0),ty=me.pos.y+1.42,tz=me.pos.z-rz*1.05*(view.w>600?1:0);c.position.set(tx+Math.sin(a)*D,ty+.42+Math.sin(t*1.7)*.06,tz+Math.cos(a)*D);c.position.y=Math.max(c.position.y,W.h(c.position.x,c.position.z)+.5);c.lookAt(tx,ty+(pt?-.85:.02),tz);c.fov=pt?58:50;c.updateProjectionMatrix();cam.pos.copy(c.position);return}
  if(S.cine&&S.tn)return kamSinema(c);if(S.dt&&S.tn){const[a,b]=kamDalam(S.ky,S.kp),k=1-Math.exp(-14*dt),C=S.kd=S.kd&&S.kd.t==S.tn?S.kd:{t:S.tn,a,b};for(let i=0;i<3;i++){C.a[i]+=(a[i]-C.a[i])*k;C.b[i]+=(b[i]-C.b[i])*k}c.position.set(...DARI(S.tn,...C.a));{const e=S.skT=damp(S.skT||0,sibuk()?1:0,3,dt),q=DARI(S.tn,...C.b);me.headPos(_v);_v.y-=.14;c.lookAt(lerp(q[0],_v.x,e),lerp(q[1],_v.y,e),lerp(q[2],_v.z,e));c.fov=damp(c.fov,lerp(74,42,e),6,dt)}c.updateProjectionMatrix();cam.pos.copy(c.position);return}S.kd=null;const P=S.photo,sr=sorot(dt),yaw=P?P.yaw+Math.PI:cam.yaw+sr[1],pit=P?P.pitch:lerp(cam.pitch,S.isi?.20:.05,sr[0]),dist=P?P.dist:lerp(cam.dist,S.isi?2.3:1.32,sr[0]);_v.set(me.pos.x,me.pos.y+lerp(lerp(1.52,.95+(me.seat||0)*.8,me.sit),.55,Math.max(me.lie,me.tumble))*(P?.86:1)-me.duck*.35-me.jong*.62,me.pos.z);if(cam.init){cam.t=_v.clone();cam.init=false;cam.d=dist}cam.t.x=damp(cam.t.x,_v.x,18,dt);cam.t.z=damp(cam.t.z,_v.z,18,dt);cam.t.y=damp(cam.t.y,_v.y,9,dt);const sh=P?0:lerp(view.w<view.h?.12:.42,.05,sr[0]),cx=Math.cos(yaw),sx=Math.sin(yaw);const t={x:cam.t.x-cx*sh,y:cam.t.y+.12,z:cam.t.z+sx*sh};let D=dist;for(let q=.25;q<=1;q+=.125){const x=t.x-sx*Math.cos(pit)*dist*q,z=t.z-cx*Math.cos(pit)*dist*q,y=t.y+Math.sin(pit)*dist*q;const g=ground(x,z)+.28;if(y<g&&q>.3){/* naikkan kamera, bukan mendekat */const need=g-y;if(need>1.2)D=Math.min(D,dist*q)}}/* kamera tidak menembus dinding dan atap */{const rf=inRoof(me.pos.x,me.pos.z,.2);for(let q=.12;q<=1;q+=.08){const l=dist*q;if(l>D)break;const x=t.x-sx*Math.cos(pit)*l,z=t.z-cx*Math.cos(pit)*l,y=t.y+Math.sin(pit)*l;let hit=false;for(const b of props.walls){if(b.low)continue;const dx=x-b.x,dz=z-b.z;if(dx*dx+dz*dz>30||y>b.y0+b.h+.2)continue;if(Math.abs(dx*b.c-dz*b.s)<b.hw+.12&&Math.abs(dx*b.s+dz*b.c)<b.hd+.12&&b.hw+b.hd>.6){hit=true;break}}if(rf&&!hit&&y>rf.y-.12&&inRoof(x,z,.1)==rf)hit=true;if(!hit&&S.tn&&diKubah(S.tn,x,y,z))hit=true;if(!hit&&S.tL)for(const q of S.tL)if(diKubah(q,x,y,z))hit=true;if(hit){D=Math.min(D,Math.max(.7,l-dist*.08));break}}}cam.d=damp(cam.d,D,D<cam.d?16:4,dt);
- const x=t.x-sx*Math.cos(pit)*cam.d,z=t.z-cx*Math.cos(pit)*cam.d;let y=t.y+Math.sin(pit)*cam.d;y=Math.max(y,ground(x,z)+.32);const sk=S.gust*.012+(me.spd>4?.004:0);c.position.set(x,y,z);c.lookAt(t.x+sx*3*Math.cos(pit),t.y-Math.sin(pit)*3,t.z+cx*3*Math.cos(pit));if(sk)c.rotateZ(noise(S.t*5,1)*sk),c.rotateX(noise(S.t*6,8)*sk);c.fov=damp(c.fov,P?P.fov:cam.fov+(me.spd>4?5:0)+9*(S.lebar||0),5,dt);c.updateProjectionMatrix();cam.pos.copy(c.position)}
+ const x=t.x-sx*Math.cos(pit)*cam.d,z=t.z-cx*Math.cos(pit)*cam.d;let y=t.y+Math.sin(pit)*cam.d;y=Math.max(y,ground(x,z)+.32);const sk=S.gust*.012+(me.spd>4?.004:0);c.position.set(x,y,z);c.lookAt(t.x+sx*3*Math.cos(pit),t.y-Math.sin(pit)*3,t.z+cx*3*Math.cos(pit));if(sk)c.rotateZ(noise(S.t*5,1)*sk),c.rotateX(noise(S.t*6,8)*sk);c.fov=damp(c.fov,P?P.fov:cam.fov+(me.spd>4?5:0)+6*(me.flyBoost||0)+9*(S.lebar||0),5,dt);c.updateProjectionMatrix();cam.pos.copy(c.position)}
 function autoExp(dt){gfx.exp.key=lerp(lerp(.118,.098,S.wx?.c||0),.070,U.uNight.value);gfx.exp.k=1-Math.exp(-(S.snapExp?50:1.6)*dt)}
 
 // ---------- ransel ----------

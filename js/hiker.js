@@ -95,8 +95,17 @@ export class Hiker{
   // tongkat pendaki
   this.poles=[];const pm=patch(new T.MeshStandardMaterial({color:0x9aa0a4,metalness:.85,roughness:.32}),{key:'pole'}),dk=patch(new T.MeshStandardMaterial({color:0x161616,roughness:.7}),{key:'poleb'});for(let i=0;i<2;i++){const g=new T.Group(),J_=new Map([[pm,[]],[dk,[]]]),c=(r1,r2,l,y,m)=>J_.get(m).push(new T.CylinderGeometry(r1,r2,l,10).translate(0,y,0));c(.0085,.0075,.64,-.375,pm);c(.0065,.005,.42,-.88,pm);c(.0155,.0135,.15,-.02,dk);c(.0175,.0155,.025,.062,dk);c(.0105,.0105,.05,-.66,dk);c(.004,.028,.016,-1.02,dk);c(.0035,.0015,.05,-1.105,pm);for(const[m,L]of J_){const o=new T.Mesh(mergeGeometries(L),m);o.castShadow=m==pm;g.add(o)}this.root.add(g);this.poles.push(g)}
   this.lamp=new T.Mesh(new T.CylinderGeometry(.016,.018,.02,16),new T.MeshStandardMaterial({color:0x222222,emissive:0xfff0d0,emissiveIntensity:0}));this.lamp.rotation.x=Math.PI/2;{const r=REST.head;this.lamp.position.set(0-r[0],1.70-r[1],.100-r[2]);bs.head.add(this.lamp)}
+  // pendorong repulsor gaya Iron Man di telapak tangan dan sol sepatu (hanya muncul saat mode terbang)
+  this.jets=[];
+  const jCoreM=new T.MeshBasicMaterial({color:0xe8fbff,transparent:true,opacity:.92,blending:T.AdditiveBlending,depthWrite:false});
+  const jPlumeM=new T.MeshBasicMaterial({color:0x4ce4ff,transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+  const mkJet=(bn,x,y,z,r1,r2,len,rx,rz)=>{const g=new T.Group(),core=new T.Mesh(new T.SphereGeometry(r1*1.45,10,8),jCoreM),plume=new T.Mesh(new T.CylinderGeometry(r1,r2,len,10,1,true).translate(0,-len*.5,0),jPlumeM);g.add(core,plume);g.position.set(x,y,z);g.rotation.set(rx,0,rz);g.visible=false;bs[bn].add(g);this.jets.push({g,plume,baseLen:len})};
+  mkJet('haL',-.012,-.075,.006,.016,.048,.28,-.18,0);
+  mkJet('haR',.012,-.075,.006,.016,.048,.28,-.18,0);
+  mkJet('ftL',0,-.085,.055,.026,.078,.46,0,0);
+  mkJet('ftR',0,-.085,.055,.026,.078,.46,0,0);
   this.init()}
- init(){this.ph=Math.random();this.spd=0;this.ngos=0;this.sit=0;this.yaw=0;this.air=0;this.lean=0;this.brace=0;this.roll=0;this.pos=this.root.position;this.t=Math.random()*9;this.L1=H(J.hip[0]-J.knee[0],J.hip[1]-J.knee[1],.012);this.L2=H(J.knee[1]-J.ank[1],.032);this.fy=[0,0];this.py=0;this.look=0;this.wave=0;this.stepCb=null;this.dip=0;this.jong=0;this.lie=0;this.tumble=0;this.duck=0;this.seat=0;this.packed=true;this.mk=0;this.mtl=false;this.jk=0;this.jkt=false;this.lg=0;this.np=0}
+ init(){this.ph=Math.random();this.spd=0;this.ngos=0;this.sit=0;this.yaw=0;this.air=0;this.lean=0;this.brace=0;this.roll=0;this.pos=this.root.position;this.t=Math.random()*9;this.L1=H(J.hip[0]-J.knee[0],J.hip[1]-J.knee[1],.012);this.L2=H(J.knee[1]-J.ank[1],.032);this.fy=[0,0];this.py=0;this.look=0;this.wave=0;this.stepCb=null;this.dip=0;this.jong=0;this.lie=0;this.tumble=0;this.duck=0;this.seat=0;this.packed=true;this.mk=0;this.mtl=false;this.jk=0;this.jkt=false;this.lg=0;this.np=0;this.fly=0;this.flyMove=0;this.flyVert=0;this.flyBoost=0}
  // pendaki lain yang agak jauh memakai bentuk ringan
  rinci(on){if(this.rc===on)return;this.rc=on;for(const k in this.parts){const s=this.parts[k];s.hi??=s.geometry;s.geometry=on?s.hi:s.lo??=s.warna()}}
  setPack(on){if(this.packed===on)return;this.packed=on;this.tampil()}
@@ -142,8 +151,42 @@ export class Hiker{
   // rebahan telentang (lie) atau jatuh tersungkur (tumble)
   const L=mx(this.lie,this.tumble);if(L>.002){const F=this.tumble>this.lie,q=L*L*(3-2*L),E=(o,x,y,z)=>o.quaternion.slerp(_e.setFromEuler(_eu.set(x,y,z)),q);pel.position.lerp(_v.set(0,F?.125:.135,F?.1:-.05),q);if(F)pel.position.y+=Math.sin(L*Math.PI)*.10;E(pel,(F?1.52:-1.52)-(this.tilt||0),0,F?.12:0);E(b.spine,F?-.04:.03,0,0);E(b.chest,F?-.06:.05,0,0);E(b.neck,F?-.25:.16,0,0);E(b.head,F?-.3:.12,F?.6:Math.sin(this.t*.2)*.25,0);
    for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1;if(F){E(b['th'+s],i?-.35:.06,0,g*.13);E(b['sh'+s],i?.7:.15,0,0);E(b['ft'+s],.9,0,0);E(b['ua'+s],i?-2.5:-1.9,0,g*.75);E(b['fa'+s],-.7,0,0)}else{E(b['th'+s],i?-.92:-.02,0,g*.07);E(b['sh'+s],i?1.62:.06,0,0);E(b['ft'+s],i?-.65:.25,0,0);E(b['ua'+s],.10,g*-1.05,g*.16);E(b['fa'+s],-1.62+br*4,0,0)}E(b['ha'+s],0,0,0)}}
+  // pose terbang gaya Iron Man: melayang tegak stabil dengan repulsor saat diam, menukik horizontal aerodinamis saat melaju
+  const FL=clamp(this.fly||0);
+  if(FL>.002){
+   const q=FL*FL*(3-2*FL),fm=clamp(this.flyMove||0),fv=clamp(this.flyVert||0,-1,1),fb=clamp(this.flyBoost||0);
+   const E=(o,x,y,z)=>o.quaternion.slerp(_e.setFromEuler(_eu.set(x,y,z)),q);
+   const bob=Math.sin(this.t*2.6)*.042*(1-fm*.65),bank=clamp(-this.tr*.14*(.35+fm*.65),-.42,.42);
+   pel.position.lerp(_v.set(0,lerp(1.02,1.12,fm)+bob,0),q);
+   const pitch=lerp(.15-fv*.08,1.22+fb*.15-fv*.12,fm);
+   E(pel,pitch,0,bank);
+   E(b.spine,lerp(-.07,-.14,fm),0,bank*.25);
+   E(b.chest,lerp(-.08,-.16,fm),0,bank*.2);
+   E(b.neck,lerp(-.04,-.46-fb*.07,fm),this.look*.25,-bank*.35);
+   E(b.head,lerp(-.02,-.46-fb*.07,fm),this.look*.45,-bank*.35);
+   for(let i=0;i<2;i++){
+    const s=i?'R':'L',g=i?-1:1;
+    // hover: satu lutut sedikit menekuk khas Iron Man; melaju: kedua kaki lurus rapat ke belakang
+    const thX=lerp(i?-.32:-.08,i?.04:-.02,fm),shX=lerp(i?.54:.14,i?.10:.06,fm);
+    E(b['th'+s],thX,0,g*lerp(.065,.038,fm));
+    E(b['sh'+s],shX,0,0);
+    E(b['ft'+s],lerp(.58,.76,fm),0,0);
+    // lengan sedikit terbuka ke belakang saat hover, lalu merapat aerodinamis ke belakang saat melaju
+    E(b['ua'+s],lerp(.28,.46+fb*.10,fm),g*lerp(-.12,-.18,fm),g*lerp(.42,.20-fb*.05,fm));
+    E(b['fa'+s],lerp(-.14,-.06,fm),0,0);
+    E(b['ha'+s],lerp(-.52,-.42,fm),0,g*-.12);
+   }
+  }
+  if(this.jets){
+   const on=FL>.04,fm=clamp(this.flyMove||0),fb=clamp(this.flyBoost||0),fv=mx(0,this.flyVert||0);
+   const pulse=.86+.14*Math.sin(this.t*42),pwr=FL*(.62+fm*.55+fb*.65+fv*.35)*pulse;
+   for(let i=0;i<this.jets.length;i++){
+    const jt=this.jets[i];jt.g.visible=on;
+    if(on){const sc=i<2?pwr*.85:pwr;jt.g.scale.set(1,clamp(sc,.25,2.2),1)}
+   }
+  }
   /* kedipan acak, dan jari yang mengendur saat tidak memegang tongkat */if(this.rahang){this.kd=(this.kd??2)-dt;if(this.kd<-.17)this.kd=Math.random()<.18?.12:1.6+Math.random()*3.6;const k=this.kd<0?Math.sin(clamp(-this.kd/.17)*Math.PI):0;this.rahang.value.z=mx(k,this.lie>.9?1:0,ngos*(.28+tarikNapas*.17));const j=this.jari,g=this.genggam||this.aksi?this.aksi.jari||[.35,.45]:[np*.8,np*.8];j.x=damp(j.x,g[0],10,dt);j.y=damp(j.y,g[1],10,dt)}
-  R.updateMatrixWorld(true);const iv=_m.copy(R.matrixWorld).invert();if(!this.aksi&&!this.peran){if(sit>.02&&L<.5)this.tumpu(iv,sit*(1-L*2));if(this.lepas>0){const k=smooth(0,1,this.lepas);LENGAN.forEach((n,i)=>b[n].quaternion.slerp(this.qL[i],k));b.chest.updateMatrixWorld(true)}}if(this.aksi)this.aksi.lengan(this,iv);else if(this.peran)this.peran.lengan(this,iv);for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1,pl=this.poles[i];const rb=!this.packed&&!this.noGear&&!this.noPole&&!this.peran&&(this.sit>.3||this.lie>.3);if(rb){/* tongkat disandarkan pada ransel yang diletakkan */const q=this.gear.position;pl.visible=true;pl.position.set(q.x-.07+i*.13,q.y+.90+.95,q.z-.10);pl.quaternion.setFromUnitVectors(DN,_b.set(i*.05-.02,-.95,.58).normalize());continue}pl.visible=!(this.noPole||this.mk>.02&&this.mk<.98||this.jk>.02&&this.jk<.98||!this.packed||this.tumble>.25||this.aksi||i==0&&this.wave>.1);_a.set(g*-.016,-.098,.016).applyMatrix4(b['ha'+s].matrixWorld).applyMatrix4(iv);const o=ft[1-i];const lift=mx(0,o[1]-this.fy[1-i])*.7;_b.set(g*.33,this.fy[1-i]+lift+(sit>.5?0:0),lerp(o[2]*.9+.10,.25,sit)-run*.35);if(air>.2||run>.6)_b.set(_a.x+g*.12,_a.y-.8,_a.z-.7);_b.sub(_a);if(_b.length()<1.0&&run<.6&&sit<.5){/* tancapkan miring ke belakang */const need=Math.sqrt(mx(.01,1.13*1.13-_b.y*_b.y-_b.x*_b.x));_b.z=-need*.75}pl.position.copy(_a);pl.quaternion.setFromUnitVectors(DN,_b.normalize())}if(this.mk>0)this.kainLengan()}
+  R.updateMatrixWorld(true);const iv=_m.copy(R.matrixWorld).invert();if(!this.aksi&&!this.peran){if(sit>.02&&L<.5&&FL<.2)this.tumpu(iv,sit*(1-L*2));if(this.lepas>0&&FL<.2){const k=smooth(0,1,this.lepas);LENGAN.forEach((n,i)=>b[n].quaternion.slerp(this.qL[i],k));b.chest.updateMatrixWorld(true)}}if(this.aksi)this.aksi.lengan(this,iv);else if(this.peran)this.peran.lengan(this,iv);for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1,pl=this.poles[i];const rb=!this.packed&&!this.noGear&&!this.noPole&&!this.peran&&(this.sit>.3||this.lie>.3);if(rb){/* tongkat disandarkan pada ransel yang diletakkan */const q=this.gear.position;pl.visible=true;pl.position.set(q.x-.07+i*.13,q.y+.90+.95,q.z-.10);pl.quaternion.setFromUnitVectors(DN,_b.set(i*.05-.02,-.95,.58).normalize());continue}pl.visible=!(this.noPole||FL>.15||this.mk>.02&&this.mk<.98||this.jk>.02&&this.jk<.98||!this.packed||this.tumble>.25||this.aksi||i==0&&this.wave>.1);_a.set(g*-.016,-.098,.016).applyMatrix4(b['ha'+s].matrixWorld).applyMatrix4(iv);const o=ft[1-i];const lift=mx(0,o[1]-this.fy[1-i])*.7;_b.set(g*.33,this.fy[1-i]+lift+(sit>.5?0:0),lerp(o[2]*.9+.10,.25,sit)-run*.35);if(air>.2||run>.6)_b.set(_a.x+g*.12,_a.y-.8,_a.z-.7);_b.sub(_a);if(_b.length()<1.0&&run<.6&&sit<.5){/* tancapkan miring ke belakang */const need=Math.sqrt(mx(.01,1.13*1.13-_b.y*_b.y-_b.x*_b.x));_b.z=-need*.75}pl.position.copy(_a);pl.quaternion.setFromUnitVectors(DN,_b.normalize())}if(this.mk>0)this.kainLengan()}
  // duduk santai: kedua lengan bawah bertumpu di lutut
  tumpu(iv,w){const b=this.b;b.chest.matrixWorld.decompose(_sx,_qc,_sy);_qc.premultiply(_sq.setFromRotationMatrix(_sm.extractRotation(iv)));for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1,k=w*(i==0?1-clamp(this.wave):1)*(this.mk>0&&this.mk<1?1-Math.sin(this.mk*Math.PI):1)*(this.jk>0&&this.jk<1?1-Math.sin(this.jk*Math.PI):1);if(k<.01)continue;const ua=b['ua'+s],fa=b['fa'+s],u=REST['ua'+s],f=REST['fa'+s],h=REST['ha'+s];_sx.set(f[0]-u[0],f[1]-u[1],f[2]-u[2]);_sy.set(h[0]-f[0],h[1]-f[1],h[2]-f[2]);const l1=_sx.length(),l2=_sy.length();
    const o=_sp.setFromMatrixPosition(ua.matrixWorld).applyMatrix4(iv),p=_st.setFromMatrixPosition(b['sh'+s].matrixWorld).applyMatrix4(iv);p.x-=g*(this.seat?.0:.035);p.y+=this.seat?.085:.075;p.z+=this.seat?-.02:.075;p.sub(o);let d=mn(p.length(),(l1+l2)*.99);p.normalize();const c=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),e=_sz.set(g*.75,-1,-.15);e.addScaledVector(p,-e.dot(p)).normalize();const A=_sd.copy(p).multiplyScalar(c*l1).addScaledVector(e,Math.sqrt(1-c*c)*l1),B=p.multiplyScalar(d).sub(A).normalize();A.normalize();
