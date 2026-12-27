@@ -328,14 +328,14 @@ function pagarLereng(W,G,om,pts,sd){
 // Pijakan batu untuk berhenti di antara lift vertikal dan rakit yang meluncur ke samping.
 function buatPijakanAngin({W,G,om,pt,k,sd,seg}){
  const lift=k%3===2,geser=k%3===0&&k<9,moving=lift||geser;
- const radius=moving?1.06:1.07,amp=lift?.25:0,ampX=geser?.54:0;
+ const radius=moving?1.06:1.07,amp=lift?.72:0,ampX=geser?1.24:0;
  const grp=new T.Group(),frame=new T.Group(),kit=new Kit(),rig=new Kit();
  const color=lift?0xe9a43e:geser?0x60c8b7:0xd47f54;
  const c=Math.cos(pt.yaw),s=Math.sin(pt.yaw),floor=pt.bh-pt.y;
  const top=new T.Mesh(new T.CylinderGeometry(radius,radius*.91,.20,12),moving?om.papan:om.batuAtas);
  top.position.y=-.10;top.castShadow=top.receiveShadow=true;grp.add(top);
  if(moving){
-  const span=radius+ampX+.44,high=2.55;
+  const span=radius+ampX+.44,high=2.75+amp;
   for(const side of[-1,1]){
    const x=side*span,worldX=pt.x+c*x,worldZ=pt.z-s*x;
    const base=Math.min(-1,W.h(worldX,worldZ)-pt.y-.45);
@@ -361,7 +361,7 @@ function buatPijakanAngin({W,G,om,pt,k,sd,seg}){
  grp.add(kit.out().obj);grp.position.set(pt.x,pt.y,pt.z);grp.rotation.y=pt.yaw;G.add(grp);
  if(moving){frame.add(rig.out().obj);frame.position.copy(grp.position);frame.rotation.y=pt.yaw;G.add(frame)}
  return {seg,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,nx:pt.nx,nz:pt.nz,
-  r:radius*.98,amp,ampX,spd:lift?1.35:1.05,ph:k*1.23,fragile:false,fState:0,mesh:grp,isEnd:false};
+  r:radius*.98,amp,ampX,spd:lift?.94:.78,ph:k*1.23,fragile:false,fState:0,mesh:grp,isEnd:false};
 }
 
 export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
