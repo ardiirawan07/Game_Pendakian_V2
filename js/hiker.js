@@ -120,59 +120,61 @@ export class Hiker{
   const prev=this.iron||0,tgt=this.ironOn?1:0;
   if(tgt>0&&!this.im){this.initIron();if(!this.jets)this.initJets()}
   if(!this.im)return;
-  if(prev!==tgt)this.iron=clamp(prev+(tgt>prev?dt/.88:-dt/.64));
+  if(prev!==tgt)this.iron=clamp(prev+(tgt>prev?dt/1.45:-dt/1.05));
   const p=this.iron,im=this.im,active=p>.002;
   if(!active){
    if(im.ring.visible)im.ring.visible=im.ring2.visible=false;
    if(im.wrap)im.wrap.visible=false;
-   if(!this.rig&&(im.hidBody||im.hidGear)){
-    im.hidBody=im.hidGear=false;
+   if(!this.rig&&im.hideMask){
+    im.hideMask=0;
     for(const k in this.parts)this.parts[k].visible=true;
     if(this.hair)this.hair.visible=true;
     if(this.lamp)this.lamp.visible=true;
+    this.byg[0].pakai=true;
     this.tampil();
    }
    return;
   }
   if(im.wrap)im.wrap.visible=im.ready;
-  // sapuan nanotech dari kaki ke kepala selama transformasi (0 -> 1)
+  // perakitan 11 bagian armor yang terbang & mengunci satu per satu ke tubuh karakter
+  if(im.setAssembly)im.setAssembly(p,this.ironOn);
   if(im.uIron){
    const fb=clamp(this.flyBoost||0),fm=clamp(this.flyMove||0);
    const pulse=.92+.08*Math.sin(this.t*14);
-   im.uIron.uIronCut.value=p>=.99?2.2:lerp(-.05,1.92,p);
-   im.uIron.uIronGlow.value=smooth(.05,.35,p)*(1.15+fb*1.35+fm*.45)*pulse;
-   im.mGlow.emissiveIntensity=smooth(.05,.35,p)*(3.6+fb*2.6+fm*.8)*pulse;
+   im.uIron.uIronGlow.value=smooth(.45,.92,p)*(1.15+fb*1.35+fm*.45)*pulse;
+   im.mGlow.emissiveIntensity=smooth(.48,.78,p)*(3.6+fb*2.6+fm*.8)*pulse;
   }
-  // cincin energi nanotech menyapu naik/turun selama transisi
+  // cincin energi nanotech horizontal menyapu naik/turun selama transisi
   const inTr=p>.02&&p<.98;
   im.ring.visible=im.ring2.visible=inTr;
   if(inTr){
    const y=lerp(.08,1.78,p),s=.95+Math.sin(p*Math.PI)*.32;
-   im.ring.position.y=y;im.ring.scale.set(s,1,s);im.ring.rotation.z=this.t*8;
-   im.ringM.opacity=Math.sin(p*Math.PI)*.85;
-   im.ring2.position.y=clamp(y-(this.ironOn?.14:-.14),.05,1.82);im.ring2.scale.set(s*.88,1,s*.88);im.ring2.rotation.z=-this.t*11;
-   im.ring2M.opacity=Math.sin(p*Math.PI)*.65;
+   im.ring.position.y=y;im.ring.scale.set(s,1,s);im.ring.rotation.y=this.t*8;
+   im.ringM.opacity=Math.sin(p*Math.PI)*.42;
+   im.ring2.position.y=clamp(y-(this.ironOn?.14:-.14),.05,1.82);im.ring2.scale.set(s*.88,1,s*.88);im.ring2.rotation.y=-this.t*11;
+   im.ring2M.opacity=Math.sin(p*Math.PI)*.30;
   }
-  // sembunyikan perlengkapan & tubuh pendaki saat tertutup armor penuh
+  // sembunyikan bagian tubuh pendaki bertahap mengikuti armor yang baru mengunci (sepatu -> celana -> jaket/tangan -> kepala/helm)
   if(!this.rig){
-   const hg=p>.25,hb=p>.52&&im.ready;
-   if(hg!==im.hidGear||hb!==im.hidBody){
-    im.hidGear=hg;im.hidBody=hb;
-    if(hb){
-     for(const k in this.parts)this.parts[k].visible=false;
-     if(this.hair)this.hair.visible=false;
-     if(this.flag)this.flag.visible=false;
-     if(this.ponco)this.ponco.visible=false;
-     if(this.lamp)this.lamp.visible=false;
-     for(const b of this.byg)b.pakai=false;
-    }else{
-     for(const k in this.parts)this.parts[k].visible=true;
-     if(this.hair)this.hair.visible=true;
-     if(this.lamp)this.lamp.visible=!hg;
-     this.byg[0].pakai=true;
-     this.tampil();
-     if(hg){for(const k of['pack','mat','straps','beanie','buff'])if(this.parts[k])this.parts[k].visible=false;if(this.flag)this.flag.visible=false;if(this.ponco)this.ponco.visible=false}
-    }
+   const hGear=p>.12?1:0;
+   const hBoot=(p>.28&&im.ready)?2:0;
+   const hLeg=(p>.48&&im.ready)?4:0;
+   const hTorso=(p>.78&&im.ready)?8:0;
+   const hHead=(p>.94&&im.ready)?16:0;
+   const mask=hGear|hBoot|hLeg|hTorso|hHead;
+   if(mask!==im.hideMask){
+    im.hideMask=mask;
+    if(this.parts.boot)this.parts.boot.visible=!hBoot;
+    if(this.parts.pants)this.parts.pants.visible=!hLeg;
+    if(this.parts.jacket)this.parts.jacket.visible=!hTorso;
+    if(this.parts.glove)this.parts.glove.visible=!hTorso;
+    if(this.parts.buff)this.parts.buff.visible=!(hGear||hTorso);
+    if(this.parts.head)this.parts.head.visible=!hHead;
+    if(this.parts.beanie)this.parts.beanie.visible=!(hGear||hHead);
+    if(this.hair)this.hair.visible=!hHead;
+    if(this.lamp)this.lamp.visible=!(hGear||hHead);
+    this.byg[0].pakai=!hTorso;
+    this.tampil();
    }
   }
  }
@@ -181,7 +183,7 @@ export class Hiker{
  rinci(on){if(this.rc===on)return;this.rc=on;for(const k in this.parts){const s=this.parts[k];s.hi??=s.geometry;s.geometry=on?s.hi:s.lo??=s.warna()}}
  setPack(on){if(this.packed===on)return;this.packed=on;this.tampil()}
  // jas hujan menutupi ransel, jadi ransel di balik jas tidak perlu digambar
- tampil(){if(this.rig)return;if(this.iron>.52)return;const hg=this.iron>.25,on=this.packed&&!hg,m=this.mk>.62&&!hg,r=on&&!m;this.byg[1].pakai=r;this.byg[2].pakai=m&&on;for(const k of['pack','mat','straps'])this.parts[k].visible=r;this.flag.visible=r;this.gear.visible=!this.packed&&!this.noGear&&!hg;this.ponco.visible=this.mk>.01&&!hg}
+ tampil(){if(this.rig)return;const hg=this.iron>.12,on=this.packed&&!hg,m=this.mk>.62&&!hg,r=on&&!m;this.byg[1].pakai=r;this.byg[2].pakai=m&&on;for(const k of['pack','mat','straps'])this.parts[k].visible=r;this.flag.visible=r;this.gear.visible=!this.packed&&!this.noGear&&!hg;this.ponco.visible=this.mk>.01&&!hg}
  /* kain tidak ikut berdiri saat lengan terangkat: arahnya dibatasi sampai mendatar, lalu melorot dari lengan */
  kainLengan(){_kr.copy(this.root.quaternion).invert();for(let i=0;i<2;i++){const s=i?'R':'L',U_=this.kn[i*2],F_=this.kn[i*2+1];for(const[n,o,mak]of[['ua'+s,U_,-.25],['fa'+s,F_,-.18]]){this.b[n].getWorldQuaternion(o.quaternion).premultiply(_kr);const d=_kd.set(0,-1,0).applyQuaternion(o.quaternion);if(d.y>mak){let h=H(d.x,d.z);if(h<.15){d.z+=.15;h=H(d.x,d.z)}const k=Math.sqrt(1-mak*mak)/h;_ke.set(d.x*k,mak,d.z*k);_kd.set(0,-1,0).applyQuaternion(o.quaternion);o.quaternion.premultiply(_kq.setFromUnitVectors(_kd,_ke))}}
    this.root.worldToLocal(this.b['ua'+s].getWorldPosition(U_.position));const a=REST['ua'+s],b=REST['fa'+s];F_.position.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).applyQuaternion(U_.quaternion).add(U_.position);U_.updateMatrixWorld(true);F_.updateMatrixWorld(true)}}
