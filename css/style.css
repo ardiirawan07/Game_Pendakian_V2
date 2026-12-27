@@ -182,6 +182,12 @@ dialog .row>.gh{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb
 #col .on{box-shadow:0 0 0 2px #2a3033,0 0 0 4px var(--fg)}
 body.lite{--glass:blur(9px) brightness(.84)}
 /* label nama selalu di belakang panel; notifikasi mengalah pada menu, chat, dan panel keseimbangan */
+.developer-title{display:block;border-radius:99px;background:#14191b;padding:2px 8px;color:#ff8585;font-size:12px;font-weight:750;line-height:1.4;white-space:nowrap;animation:developer-rgb 5s linear infinite}
+@keyframes developer-rgb{0%,100%{color:#ff8585}33%{color:#a1ffa5}67%{color:#94b9ff}}
+@media(prefers-reduced-motion:reduce){.developer-title{animation:none}}
+.account-fields{display:grid;gap:12px}.account-fields label{display:grid;gap:5px}
+.account-fields .in{width:100%}.account-fields .row{margin-top:0}
+.account-preview{display:grid;justify-items:center;gap:4px;padding:10px 0}
 #tags{isolation:isolate}#hud:has(#bal:not([hidden])) #toast,#hud:has(#chat.open) #toast{opacity:0;visibility:hidden}
 @media (prefers-reduced-transparency:reduce){.gl,#toast,#s2,dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;--base:rgba(14,18,20,.88);background-color:rgba(14,18,20,.88)}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation:none!important}}

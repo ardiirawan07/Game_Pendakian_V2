@@ -41,6 +41,19 @@ Dipakai kalau `js/config.js` kosong, atau dengan menambahkan `?server` di alamat
 dibuka perangkat lain di Wi-Fi yang sama. Untuk internet, jalankan di hosting Node.js (18 ke atas) yang mendukung WebSocket
 dan HTTPS: `npm start`, port dari variabel `PORT`. HTTPS langsung: isi variabel `CERT` dan `KEY` dengan lokasi berkas PEM.
 
+## Akun developer
+
+Akun developer memakai login email dan kata sandi dari Supabase Auth. Jalankan migrasi
+[developer titles](supabase/migrations/202612270001_developer_titles.sql) pada proyek Supabase
+yang dipakai game. Buat atau undang pengguna melalui Authentication > Users, lalu beri akun itu
+atribut admin `jejak_developer: true` pada `app_metadata` melalui Supabase Auth Admin API.
+Atribut ini hanya dapat ditetapkan dengan akses admin server.
+
+Pilih **Akun developer** di menu utama, masuk, lalu simpan gelar. Gelar muncul di atas nama
+dengan warna RGB yang bergerak. Preferensi perangkat untuk mengurangi animasi tetap berlaku.
+Gelar tersimpan di akun dan terlihat oleh pemain di room yang sama. Sesi login berlaku selama
+halaman terbuka. Pemain tamu tetap bisa bermain seperti biasa.
+
 ## Kontrol
 
 WASD jalan, Shift lari, Spasi lompat, mouse memutar kamera, roda mouse zoom, E aksi, R duduk, T rebahan, Q minum,

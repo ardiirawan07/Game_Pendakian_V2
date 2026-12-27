@@ -7,10 +7,11 @@ import {Crowd,F} from './crowd.js';
 import {Voice} from './voice.js';
 import {MOUNTAINS} from './mountains.js';
 import {clamp,view} from './util.js';
+import {developerTitle,publishDeveloperTitle,readDeveloperTitles} from './developer.js';
 const $=s=>document.querySelector(s),el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
 const local=/^(localhost|127\.|\[::1\])/.test(location.hostname);
 export class Room{
- constructor(g){this.g=g;this.v=new Voice(b=>this.net.raw(b));this.v.setVol(g.opt.vv??1);this.v.open=g.opt.mic=='open';this.talk=[];this.tags=[];this.sayQ=[];this.mt=0;
+ constructor(g){this.g=g;this.v=new Voice(b=>this.net.raw(b));this.v.setVol(g.opt.vv??1);this.v.open=g.opt.mic=='open';this.talk=[];this.tags=[];this.developerTitles=new Map();this.sayQ=[];this.mt=0;
   this.net=new (SUPA?NetSupa:Net)({add:(p,nw)=>{this.crowd?.add(p);if(nw&&this.in)this.line(null,`${p.name} bergabung`);this.count()},del:p=>{this.crowd?.del(p.id);g.coop?.(p.id,p.name,'keluar');if(this.in)this.line(null,`${p.name} keluar`);this.count()},host:()=>this.count(),state:(id,t,s)=>{if(!this.crowd)return;const q=this.net.ps.get(id);if(q)q.on=true;this.crowd.push(id,t,s)},chat:(id,s)=>this.said(id,s),coop:(from,name,kind)=>g.coop?.(from,name,kind),zz:(n,of)=>g.zz(n,of),pagi:h=>g.pagi(h),slow:()=>this.line(null,'Terlalu cepat. Tunggu sebentar sebelum mengirim lagi.'),
    voice:(id,ch,seq,b)=>{const p=this.crowd?.P.get(id);if(!this.in||!p||p.mute||!p.on)return;this.v.recv(id,ch,seq,b,this.space(p,ch))},out:s=>{this.end();g.toast('Keluar dari room',s,6,'warn')},lost:k=>!k&&this.retry()});
   const f=$('#cf'),i=$('#ci');f.onsubmit=e=>{e.preventDefault();const s=i.value.trim();if(s&&this.on)this.net.json({t:'chat',s});i.value='';this.close()};i.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'){e.preventDefault();this.close()}};i.placeholder=g.coarse?'Tulis pesan':'Tulis pesan (Enter)';i.onfocus=()=>this.chat();i.onblur=()=>setTimeout(()=>this.typing&&document.activeElement!=i&&this.close(),120);$('#cb').onclick=()=>this.chat();$('#rc').onclick=()=>g.open('peers');$('#rcopy').onclick=e=>this.copy(e.target);
@@ -20,10 +21,10 @@ export class Room{
  async join(m){const q=await this.net.connect({...m,...this.g.who(),cid:this.g.cid});this.cn=0;this.count();return q}
  // masuk dunia
  async prepare(){if(!this.crowd)this.crowd=await Crowd.make(this.g.gfx().scene,this.g.gfx().q.level=='low');this.crowd.clear();for(const p of this.net.ps.values())this.crowd.add(p)}
- enter(){this.in=true;this.net.json({t:'me',...this.g.who()});document.body.classList.add('room');$('#msgs').textContent='';this.v.play();this.count();this.line(null,this.g.coarse?'Ketuk Chat untuk menulis. Tahan ikon mikrofon untuk bicara.':'Enter untuk chat. Tahan V untuk bicara ke sekitar, B untuk bicara lewat HT.');if(this.v.open)this.arm()}
+ enter(){this.in=true;this.syncDeveloperTitle();this.net.json({t:'me',...this.g.who()});document.body.classList.add('room');$('#msgs').textContent='';this.v.play();this.count();this.line(null,this.g.coarse?'Ketuk Chat untuk menulis. Tahan ikon mikrofon untuk bicara.':'Enter untuk chat. Tahan V untuk bicara ke sekitar, B untuk bicara lewat HT.');if(this.v.open)this.arm()}
  leave(){this.net.close();this.end();this.net.rid=null}
- end(){clearTimeout(this.rt);this.in=false;this.v.stop();this.crowd?.clear();this.close();document.body.classList.remove('room');for(const t of this.tags)t.e.hidden=true;this.talk=[];$('#tk').textContent='';this.tkS='';this.count()}
- retry(){if(!this.in){this.count();return this.g.gone?.()}this.crowd.clear();this.count();if(this.cn==0)this.line(null,'Sambungan room terputus. Menyambungkan lagi…');if(++this.cn>8){this.line(null,'Room tidak bisa dihubungi. Kamu melanjutkan sendiri.');this.end();return}clearTimeout(this.rt);this.rt=setTimeout(async()=>{const code=this.net.code,n=this.cn;try{await this.join({room:code});for(const p of this.net.ps.values())this.crowd.add(p);this.line(null,'Tersambung lagi.')}catch(e){this.cn=/tidak (tersambung|menjawab)/.test(e.message)?n:8;if(this.in)this.retry()}},Math.min(8000,1200*this.cn))}
+ end(){clearTimeout(this.rt);this.in=false;this.developerTitles.clear();this.developerReadAt=0;this.v.stop();this.crowd?.clear();this.close();document.body.classList.remove('room');for(const t of this.tags)t.e.hidden=true;this.talk=[];$('#tk').textContent='';this.tkS='';this.count()}
+ retry(){if(!this.in){this.count();return this.g.gone?.()}this.crowd.clear();this.count();if(this.cn==0)this.line(null,'Sambungan room terputus. Menyambungkan lagi…');if(++this.cn>8){this.line(null,'Room tidak bisa dihubungi. Kamu melanjutkan sendiri.');this.end();return}clearTimeout(this.rt);this.rt=setTimeout(async()=>{const code=this.net.code,n=this.cn;try{await this.join({room:code});for(const p of this.net.ps.values())this.crowd.add(p);this.syncDeveloperTitle();this.line(null,'Tersambung lagi.')}catch(e){this.cn=/tidak (tersambung|menjawab)/.test(e.message)?n:8;if(this.in)this.retry()}},Math.min(8000,1200*this.cn))}
  // ---------- chat ----------
  chat(){if(!this.in||this.typing)return;this.typing=true;this.g.keys.clear();$('#chat').classList.add('open');if(document.pointerLockElement)document.exitPointerLock();$('#ci').focus();const m=$('#msgs');m.scrollTop=1e6}
  close(){if(!this.typing)return;this.typing=false;$('#chat').classList.remove('open');$('#ci').blur();$('#msgs').scrollTop=1e6}
@@ -41,12 +42,45 @@ export class Room{
    const k=S.paused||S.photo?null:g.keys.has('KeyV')?0:g.keys.has('KeyB')?1:null;this.v.ptt=k}else this.v.ptt=null;
   // indeks jalur tiap orang untuk peta ketinggian, satu orang per frame
   const L=[...this.crowd.P.values()];if(L.length){const p=L[this.mt++%L.length];if(p.on&&p.init){const n=g.W().near(p.h.pos.x,p.h.pos.z,p.ti);p.ti=n.i;p.td=n.dist}}
+  if(on)this.refreshDeveloperTitles();
   this.label(g.gfx().cam,L);if((this.tt=(this.tt||0)-dt)<0){this.tt=.15;this.speakers(L)}}
  speakers(L){const o=[];const v=this.v;if(v.s&&v.live)o.push([v.ptt==1?'Kamu (HT)':v.ptt==0?'Kamu':'Kamu',1]);else if(v.s&&v.open)o.push(['Mikrofon terbuka',2]);for(const p of L){const t=v.talking(p.id);p.tk=t;if(t)o.push([p.name+(t==2?' (HT)':''),0])}const mxk=this.g.coarse?1:3;if(o.length>mxk)o.splice(mxk,99,[`+${o.length-mxk}`,3]);const s=JSON.stringify(o);if(s==this.tkS)return;this.tkS=s;const k=$('#tk');k.textContent='';for(const[t,c]of o){const e=el('span',c==1?'me':c==2?'idle':'');if(c==3){e.className='n';e.textContent=t;k.append(e);continue}e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2.6 2.6 0 0 0-2.6 2.6v5a2.6 2.6 0 0 0 5.2 0v-5A2.6 2.6 0 0 0 12 4zM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3"/></svg>';e.append(t);k.append(e)}}
+ syncDeveloperTitle(){
+  if(!this.on||!this.in||!this.net.badgePeer||!developerTitle()||this.developerWriting)return;
+  this.developerWriteAt=Date.now()+30000;
+  this.developerWriting=publishDeveloperTitle(this.rid,this.net.badgePeer)
+   .then(()=>{this.developerWriteAt=Date.now()+180000})
+   .catch(()=>{}).finally(()=>{this.developerWriting=null});
+ }
+ refreshDeveloperTitles(){
+  const now=Date.now();
+  if(now>=(this.developerWriteAt||0))this.syncDeveloperTitle();
+  if(now<(this.developerReadAt||0)||this.developerReading)return;
+  const peers=[...this.net.ps.values()].map(p=>p.badgePeer).filter(Boolean);
+  if(!peers.length){this.developerTitles.clear();return}
+  const rid=this.rid;
+  this.developerReadAt=now+15000;
+  this.developerReading=readDeveloperTitles(rid,peers)
+   .then(titles=>{if(this.in&&this.rid===rid)this.developerTitles=titles})
+   .catch(()=>{this.developerTitles.clear();this.developerReadAt=Date.now()+60000})
+   .finally(()=>{this.developerReading=null});
+ }
+ ownDeveloperLabel(cam){
+  const el=$('#own-developer-tag'), title=developerTitle();
+  if(!title||this.g.S.photo||this.g.S.cine){el.hidden=true;return}
+  const me=this.g.me(), p=me.pos, v=this._ownV||(this._ownV=new T.Vector3());
+  v.set(p.x,p.y+(me.lie>.5||me.tumble>.5?.75:me.sit>.5?1.2:1.98),p.z).project(cam);
+  el.hidden=v.z<-1||v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1;
+  if(el.hidden)return;
+  const name=this.g.who().name||'Pendaki';
+  if(el.firstChild.textContent!==title)el.firstChild.textContent=title;
+  if(el.lastChild.textContent!==name)el.lastChild.textContent=name;
+  el.style.transform='translate('+((v.x*.5+.5)*view.w)+'px,'+((.5-v.y*.5)*view.h)+'px) translate(-50%,-100%)';
+ }
  label(cam,L){const w=view.w,h=view.h,W=this.g.W(),v=this._v||(this._v=new T.Vector3()),now=performance.now(),q=[];if(!this.g.S.photo&&this.on)for(const p of this.crowd.near||[]){const say=p.say&&p.sayT>now;if(p.d>(say||p.tk?75:42)||q.length>=(w<900?4:12))continue;const o=p.h.pos,y=o.y+(p.h.lie>.5||p.h.tumble>.5?.75:p.h.sit>.5?(p.h.seat?1.75:1.2):1.98);
     if((p.lt=(p.lt||0)-1)<0){p.lt=10+(p.id%5);p.hid=false;const c=cam.position;for(let k=1;k<8;k++){const t=k/8,x=c.x+(o.x-c.x)*t,z=c.z+(o.z-c.z)*t;if(W.h(x,z)>c.y+(y-c.y)*t+.1){p.hid=true;break}}}
     if(p.hid)continue;v.set(o.x,y,o.z).project(cam);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1)continue;const X=(v.x*.5+.5)*w,Y=(.5-v.y*.5)*h,r=Math.max(12+p.name.length*3.4,say?Math.min(108,14+p.say.length*3.6):0);/* label yang bertumpuk dengan orang lebih dekat disembunyikan */if(q.some(a=>Math.abs(a[1]-X)<r+a[4]&&Y-a[2]<(say?66:24)&&a[2]-Y<(a[3]?66:24)))continue;q.push([p,X,Y,say,r])}
-  while(this.tags.length<q.length){const e=el('div','tag');e.append(el('i'),el('b'));$('#tags').append(e);this.tags.push({e})}this.tags.forEach((t,i)=>{const a=q[i];if(!a){if(!t.e.hidden)t.e.hidden=true;return}const[p,x,y,say]=a,e=t.e;e.hidden=false;const bt=!!(p.f&(F.drink|F.tumble));const k=say?p.say:bt?'Butuh bantuan!':'';if(t.n!=p.name){t.n=p.name;e.lastChild.textContent=p.name}if(t.s!=k){t.s=k;e.firstChild.textContent=k;e.firstChild.hidden=!k}const c=p.tk?'tag tk':bt?'tag help':'tag';if(e.className!=c)e.className=c;e.style.opacity=clamp(1.25-p.d/(say||p.tk?80:44));e.style.zIndex=1000-(p.d|0);e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.12-p.d*.012,.72,1).toFixed(2)})`})}
+  while(this.tags.length<q.length){const e=el('div','tag');e.append(el('i'),el('span','developer-title'),el('b'));$('#tags').append(e);this.tags.push({e})}this.tags.forEach((t,i)=>{const a=q[i];if(!a){if(!t.e.hidden)t.e.hidden=true;return}const[p,x,y,say]=a,e=t.e;e.hidden=false;const bt=!!(p.f&(F.drink|F.tumble));const k=say?p.say:bt?'Butuh bantuan!':'';if(t.n!=p.name){t.n=p.name;e.lastChild.textContent=p.name}const title=this.developerTitles.get(this.net.ps.get(p.id)?.badgePeer)||'';const label=e.children[1];if(label.textContent!==title)label.textContent=title;label.hidden=!title;if(t.s!=k){t.s=k;e.firstChild.textContent=k;e.firstChild.hidden=!k}const c=p.tk?'tag tk':bt?'tag help':'tag';if(e.className!=c)e.className=c;e.style.opacity=clamp(1.25-p.d/(say||p.tk?80:44));e.style.zIndex=1000-(p.d|0);e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.12-p.d*.012,.72,1).toFixed(2)})`})}
  dots(){return this.in&&this.on?[...this.crowd.P.values()].filter(p=>p.ti!=null&&p.on):[]}
  // ---------- dialog ----------
  count(){const b=$('#rc');b.hidden=!this.in;b.querySelector('b').textContent=this.on?this.net.code:'';b.querySelector('span').textContent=this.on?this.n:'Menyambungkan…';b.setAttribute('aria-label',`${this.n} pendaki di room`);const s=$('#rs');s.hidden=!this.on||this.in;if(this.on)$('#rst').textContent=`${this.n} dari ${this.net.max} orang`,$('#rsc').textContent=this.net.code;if($('#dlg').open&&$('#dlg').className=='peers')this.peers($('#plist'))}

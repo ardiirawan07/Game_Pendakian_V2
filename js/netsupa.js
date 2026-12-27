@@ -45,7 +45,7 @@ export class NetSupa{
  now(){return performance.now()}el(){return performance.now()+this.off}
  get host(){return this.on&&this.hid==this.id}
  // ---------- masuk dan keluar ----------
- async connect(m){this.close();const s=this.sesi={},batal=()=>{if(this.sesi!=s)throw new Error('Dibatalkan.')};this.ws=s;this.u=acak(8);this.id=1;this.O.clear();this.larang=new Set;this.dengar=new Map;this.chT=[];this.trk=[];this.kenal=new Map;this.tamat=new Set;
+ async connect(m){this.close();const s=this.sesi={},batal=()=>{if(this.sesi!=s)throw new Error('Dibatalkan.')};this.ws=s;this.u=acak(8);this.badgePeer=this.u;this.id=1;this.O.clear();this.larang=new Set;this.dengar=new Map;this.chT=[];this.trk=[];this.kenal=new Map;this.tamat=new Set;
   const buat=async kode=>{this.sal?.tutup();this.sal=new Saluran('jp-'+kode,this.u,{hadir:()=>this.on&&this.hadir(),siar:d=>this.terima(d),putus:()=>this.putus(s)});await this.sal.buka();batal()};
   let R,kode;
   if(m.create){const k=m.create;if(!MT.includes(k.m))throw new Error('Gunung tidak dikenal');for(let i=0;i<4;i++){kode=acak(5);await buat(kode);if(!this.sal.P.size)break}R={rid:acak(12,'0123456789abcdef'),m:k.m,time:JAM.includes(k.time)?k.time:5.75,s0:0,t0:Date.now(),v:0,pub:k.pub?1:0};this.off=-performance.now();this.j=0}
@@ -68,7 +68,7 @@ export class NetSupa{
  catat(kini,tambah=0){/* Supabase membatasi 5 catatan per 30 detik */clearTimeout(this.trT);const n=performance.now();this.trk=this.trk.filter(t=>n-t<31000);const w=this.trk.length>=5?31050-(n-this.trk[0]):kini?0:450+tambah;const f=()=>{if(!this.on||!this.sal?.hidup)return;this.trk.push(performance.now());this.sal.catat({...this.me,j:this.j,R:this.R})};w?this.trT=setTimeout(f,w):f()}
  hadir(){const A=this.sal.ada,kini=performance.now();/* pemain yang memperkenalkan diri lewat pesan, sebelum daftar hadir sampai */for(const[u,k]of this.kenal)if(A.has(u)||kini-k.t>15000)this.kenal.delete(u);else A.set(u,k.q);
   for(const[u,q]of A){if(u==this.u||!/^[A-Z0-9]{8}$/.test(u)||this.larang.has(q.cid)||this.tamat.has(u))continue;let o=this.O.get(u);const nw=!o;if(nw){if(this.O.size>=MAX-1)continue;let id=1;const pakai=new Set([this.id,...[...this.O.values()].map(x=>x.id)]);while(pakai.has(id))id++;this.O.set(u,o={u,id,coba:0,sejak:kini,lag:0,base:null});}
-   o.pergi=0;o.j=Number.isFinite(q.j)?q.j:1e12;o.cid=q.cid;o.zv=q.z|0;const p={id:o.id,name:bersih(q.n,16)||'Pendaki '+o.id,sex:q.s?1:0,col:angka(q.c|0,0,49,0),tenda:this.tenda(q.d),api:this.api_(q.f)},l=this.ps.get(o.id);this.ps.set(o.id,p);if(nw||l.name!=p.name||l.sex!=p.sex||l.col!=p.col)this.h.add?.(p,nw&&this.siap);
+   o.pergi=0;o.j=Number.isFinite(q.j)?q.j:1e12;o.cid=q.cid;o.zv=q.z|0;const p={id:o.id,badgePeer:u,name:bersih(q.n,16)||'Pendaki '+o.id,sex:q.s?1:0,col:angka(q.c|0,0,49,0),tenda:this.tenda(q.d),api:this.api_(q.f)},l=this.ps.get(o.id);this.ps.set(o.id,p);if(nw||l.name!=p.name||l.sex!=p.sex||l.col!=p.col)this.h.add?.(p,nw&&this.siap);
    if(this.periksaR(q.R)&&q.R.rid==this.R.rid&&q.R.v>this.R.v)this.pagi(q.R)}
   for(const o of this.O.values())if(!A.has(o.u)&&!o.pergi)o.pergi=kini;
   this.siap=true;this.ketua();this.jodoh();this.hitungTidur()}

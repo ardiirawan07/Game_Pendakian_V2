@@ -6,7 +6,7 @@ const clean=(s,n)=>Array.from(String(s??'').normalize('NFC').replace(/[\p{Cc}\p{
 const frame=(op,b)=>{const n=b.length,h=n<126?Buffer.from([128|op,n]):n<65536?Buffer.from([128|op,126,n>>8,n&255]):null;if(!h)throw new Error('besar');return Buffer.concat([h,b])};
 const txt=o=>frame(1,Buffer.from(JSON.stringify(o)));
 export function rooms(){const RM=new Map;let conns=0;
- const pub=c=>({id:c.id,name:c.name,sex:c.sex,col:c.col,on:!!c.st,tenda:c.tenda||null,api:c.api||null});
+ const pub=c=>({id:c.id,badgePeer:c.badgePeer,name:c.name,sex:c.sex,col:c.col,on:!!c.st,tenda:c.tenda||null,api:c.api||null});
  const each=(r,f,x)=>{for(const c of r.cs.values())if(c!=x)f(c)};
  const all=(r,o,x)=>{const b=txt(o);each(r,c=>c.send(b),x)};
  const el=r=>Date.now()-r.t0,jam=r=>maju(r.time,el(r)/1000-r.s0);
@@ -16,8 +16,8 @@ export function rooms(){const RM=new Map;let conns=0;
  function join(c,m){if(c.room)return;const err=s=>c.send(txt({t:'err',s}));let r;
   if(m.create){const k=m.create;if(!MT.includes(k.m))return err('Gunung tidak dikenal');if(RM.size>=60)return err('Server sedang penuh. Coba lagi nanti.');let code;do code=Array.from({length:5},()=>AB[crypto.randomInt(AB.length)]).join('');while(RM.has(code));const time=[2.5,5.75,13].includes(k.time)?k.time:5.75;r={code,rid:crypto.randomBytes(6).toString('hex'),m:k.m,time,s0:0,zz:0,pub:!!k.pub,t0:Date.now(),cs:new Map,host:0,ban:new Set,n:0};RM.set(code,r)}
   else{r=RM.get(String(m.room||'').toUpperCase());if(!r)return err('Room tidak ditemukan. Periksa lagi kodenya.');if(r.cs.size>=MAX)return err(`Room sudah penuh (${MAX} orang).`);if(r.ban.has(c.ip+m.cid))return err('Kamu dikeluarkan dari room ini.')}
-  let id=1;while(r.cs.has(id))id++;Object.assign(c,{id,room:r,cid:String(m.cid||'').slice(0,40),name:clean(m.name,16)||'Pendaki '+id,sex:m.sex?1:0,col:Math.max(0,Math.min(49,m.col|0)),st:null,tenda:null,api:null,zz:false,hear:new Map});r.cs.set(id,c);r.empty=0;if(!r.host)r.host=id;
-  c.send(txt({t:'ok',id,code:r.code,rid:r.rid,m:r.m,time:r.time,s0:r.s0,el:el(r),host:r.host,max:MAX,ps:[...r.cs.values()].filter(q=>q!=c).map(pub)}));all(r,{t:'add',p:pub(c)},c)}
+  let id=1;while(r.cs.has(id))id++;Object.assign(c,{id,room:r,badgePeer:crypto.randomBytes(12).toString('hex'),cid:String(m.cid||'').slice(0,40),name:clean(m.name,16)||'Pendaki '+id,sex:m.sex?1:0,col:Math.max(0,Math.min(49,m.col|0)),st:null,tenda:null,api:null,zz:false,hear:new Map});r.cs.set(id,c);r.empty=0;if(!r.host)r.host=id;
+  c.send(txt({t:'ok',id,badgePeer:c.badgePeer,code:r.code,rid:r.rid,m:r.m,time:r.time,s0:r.s0,el:el(r),host:r.host,max:MAX,ps:[...r.cs.values()].filter(q=>q!=c).map(pub)}));all(r,{t:'add',p:pub(c)},c)}
  function text(c,s){let m;try{m=JSON.parse(s)}catch{return c.close()}if(!m||typeof m!='object')return;if(m.t=='join')return join(c,m);const r=c.room;if(!r)return;
   if(m.t=='chat'){const n=Date.now();c.ch=(c.ch||[]).filter(t=>n-t<8000);const s=clean(m.s,160);if(!s)return;if(c.ch.length>=6)return c.send(txt({t:'slow'}));c.ch.push(n);all(r,{t:'chat',id:c.id,s})}
   else if(m.t=='me'){c.name=clean(m.name,16)||c.name;c.sex=m.sex?1:0;c.col=Math.max(0,Math.min(49,m.col|0));all(r,{t:'add',p:pub(c)},c)}
