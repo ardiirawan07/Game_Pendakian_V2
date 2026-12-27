@@ -325,6 +325,45 @@ function pagarLereng(W,G,om,pts,sd){
  return fence;
 }
 
+// Pijakan batu untuk berhenti di antara lift vertikal dan rakit yang meluncur ke samping.
+function buatPijakanAngin({W,G,om,pt,k,sd,seg}){
+ const lift=k%3===2,geser=k%3===0&&k<9,moving=lift||geser;
+ const radius=moving?1.06:1.07,amp=lift?.25:0,ampX=geser?.54:0;
+ const grp=new T.Group(),frame=new T.Group(),kit=new Kit(),rig=new Kit();
+ const color=lift?0xe9a43e:geser?0x60c8b7:0xd47f54;
+ const c=Math.cos(pt.yaw),s=Math.sin(pt.yaw),floor=pt.bh-pt.y;
+ const top=new T.Mesh(new T.CylinderGeometry(radius,radius*.91,.20,12),moving?om.papan:om.batuAtas);
+ top.position.y=-.10;top.castShadow=top.receiveShadow=true;grp.add(top);
+ if(moving){
+  const span=radius+ampX+.44,high=2.55;
+  for(const side of[-1,1]){
+   const x=side*span,worldX=pt.x+c*x,worldZ=pt.z-s*x;
+   const base=Math.min(-1,W.h(worldX,worldZ)-pt.y-.45);
+   batang(rig,om.kulit,V(x,base,0),V(x,high+.22,0),.105,.078,sd+side,{sg:8});
+   lilit(rig,V(x,high-.03,0),V(0,1,0),.12,4,sd+side);
+   batang(rig,om.bambu,V(x,high-1,0),V(x-side*.55,high,0),.056,.046,sd+side+3,{sg:7});
+   lilit(kit,V(side*.72,-.105,0),V(1,0,0),.11,3,sd+side);
+  }
+  batang(rig,om.kulit,V(-span-.12,high,0),V(span+.12,high,0),.082,.072,sd+10,{sg:8});
+  if(lift){
+   for(const x of[-1.10,1.10])tali(rig,[V(x,Math.min(floor-.25,-1.5),0),V(x,high,0)],.023,8);
+  }else{
+   for(const z of[-.55,.55])tali(rig,[V(-span,-.2,z),V(0,-.25,z),V(span,-.2,z)],.026,12);
+  }
+  for(const [i,x] of[-.6,-.2,.2,.6].entries()){
+   rig.add(om.kain,new T.PlaneGeometry(.25,.29),x,high-.18,0,0,0,i%2?.14:-.14,color);
+  }
+ }else{
+  const stem=new T.Mesh(new T.CylinderGeometry(.63,.87,-floor+.55,8),om.batuTumpuk);
+  stem.position.y=(floor-.55)*.5;stem.castShadow=stem.receiveShadow=true;grp.add(stem);
+  patokPita(kit,om,k%2?.76:-.76,0,-.20,color,sd+1);
+ }
+ grp.add(kit.out().obj);grp.position.set(pt.x,pt.y,pt.z);grp.rotation.y=pt.yaw;G.add(grp);
+ if(moving){frame.add(rig.out().obj);frame.position.copy(grp.position);frame.rotation.y=pt.yaw;G.add(frame)}
+ return {seg,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,nx:pt.nx,nz:pt.nz,
+  r:radius*.98,amp,ampX,spd:lift?1.35:1.05,ph:k*1.23,fragile:false,fState:0,mesh:grp,isEnd:false};
+}
+
 export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
  _curW=W;
  const M=W.M,tr=W.trail,r=rng(M.seed+717),om=obbyMats(M_,A);
@@ -373,16 +412,17 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
   const availSpan=segEndHi-segStartLo;
 
   for(let sub=0;sub<2;sub++){
-   const th=segThemes[sub];
    const ord=si*2+sub;
+   const jalurAngin=M.id==='prau'&&ord===3;
+   const th=jalurAngin?{id:'angin',label:'Titian Bendera Angin',tip:'Ikuti lift kayu dan rakit geser',st:3}:segThemes[sub];
    // panjang lintasan megah & mengalir dengan jarak lompat yang nyaman TANPA sprint
    const isLong=th.id=='batang'||th.id=='jembatan';
    const compact=availSpan<75;
    const jembatanPrau=M.id==='prau'&&ord===1&&th.id==='jembatan';
    const tunggulPrau=M.id==='prau'&&ord===2&&th.id==='tunggul';
-   const langkahRata=jembatanPrau||tunggulPrau;
+   const langkahRata=jembatanPrau||tunggulPrau||jalurAngin;
    const nPieces=langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
-   const stepTi=jembatanPrau?2.15:(isLong||tunggulPrau)?1.90:1.30;
+   const stepTi=jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
    const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
    const span=Math.ceil(totalSteps*stepTi)+2;
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
@@ -454,7 +494,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     if(k>0&&k<totalSteps){
      if(th.id=='tunggul'||th.id=='kombo'||th.id=='puncak')lat=(k%2?1:-1)*lerp(.26,.38,diff);
      else if(th.id=='batang'||th.id=='dahan')lat=(k%2?1:-1)*.26;
-     else if(th.id=='reruntuhan')lat=Math.sin(k*1.1)*.24;
+     else if(th.id=='reruntuhan'||jalurAngin)lat=Math.sin(k*1.1)*(jalurAngin?.55:.24);
     }
     const x=tp.x+tnx*lat,z=tp.z+tnz*lat,bh=W.h(x,z);
     let y=bh+targetLift;
@@ -521,7 +561,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     if(th.id=='kombo')kind=['batang','tunggul','jembatan','dahan'][k%4];
     else if(th.id=='puncak')kind=['batang','jembatan','tunggul','reruntuhan','rakit','dahan'][k%6];
 
-    if(kind=='batang'){
+    if(jalurAngin){
+     addPl(buatPijakanAngin({W,G,om,pt,k,sd,seg:segId}));
+    }else if(kind=='batang'){
      // BATANG POHON TUMBANG MIRING MELAYANG (celah lompat nyaman tanpa sprint: 0.60 - 0.85m)
      const info=segInfo(prev.x,prev.z,pt.x,pt.z);
      const gap=lerp(.60,.85,diff);
