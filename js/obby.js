@@ -8,7 +8,7 @@ import {batang,lilit,tali} from './jembatan.js';
 import {SIZE,N,CELL} from './world.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-let OM=null;
+let OM=null,_curW=null;
 function auraTex(hex1,hex2){
  const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d');
  const gr=g.createLinearGradient(0,128,0,0);
@@ -98,15 +98,19 @@ function papanKasar(w,t,d,sd,lapuk=false){
  return g;
 }
 
-// batu penyangga di dasar pilar agar menyatu dengan tanah
-function batuDasar(grp,A,r,baseDy,rad,count=4){
+// batu penyangga di dasar pilar agar menyatu dengan tanah (ikuti tinggi tanah lokal tiap batu agar tidak melayang)
+function batuDasar(grp,A,r,wx,wz,wy,yaw,rad,count=4){
+ const cY=Math.cos(yaw),sY=Math.sin(yaw);
  for(let i=0;i<count;i++){
-  const a=i/count*Math.PI*2+r()*.8;
+  const a=i/count*Math.PI*2+r()*.8,rr=rad*.82+r()*.16;
+  const lx=Math.cos(a)*rr,lz=Math.sin(a)*rr;
+  const gx=wx+lx*cY+lz*sY,gz=wz-lx*sY+lz*cY;
+  const gh=_curW?_curW.h(gx,gz):wy-1;
   const m=new T.Mesh(A.rocks[(i+Math.floor(r()*4))%A.rocks.length].lo,A.rockMat);
-  const sc=.18+r()*.18;
+  const sc=.18+r()*.16;
   m.scale.set(sc*(1.1+r()*.3),sc*(.75+r()*.25),sc*(1.0+r()*.3));
-  m.position.set(Math.cos(a)*(rad*.85+r()*.18),baseDy+.03,Math.sin(a)*(rad*.85+r()*.18));
-  m.rotation.set((r()-.5)*.4,r()*6.28,(r()-.5)*.4);
+  m.position.set(lx,gh-wy-.04,lz);
+  m.rotation.set((r()-.5)*.35,r()*6.28,(r()-.5)*.35);
   m.castShadow=m.receiveShadow=true;
   grp.add(m);
  }
@@ -126,7 +130,7 @@ function buatCheckpoint({om,A,M_,r,board,post,x,y,z,yaw,baseH,cpNum,label,sub,is
  // alas batu bundar bertingkat
  const m1=new T.Mesh(batuDatar(rad,colH,sd),om.batuTumpuk);m1.castShadow=m1.receiveShadow=true;grp.add(m1);
  const m2=new T.Mesh(batuDatar(rad*.86,.16,sd+7),om.batuAtas);m2.position.y=.02;m2.castShadow=m2.receiveShadow=true;grp.add(m2);
- batuDasar(grp,A,r,baseDy,rad,6);
+ batuDasar(grp,A,r,x,z,y,yaw,rad,6);
 
  // gerbang megah kiri-kanan (terbuka penuh di depan & belakang agar tidak menghalangi pendaki)
  const kt=new Kit(),gx=rad+.14,archH=2.48;
@@ -166,25 +170,45 @@ function buatCheckpoint({om,A,M_,r,board,post,x,y,z,yaw,baseH,cpNum,label,sub,is
  return{grp,ringGrp,ring1,ring2,aura,rad};
 }
 
-// ukir jurang curam & dalam di bawah lintasan obby agar pemain WAJIB melompat melewati obby (tidak bisa jalan di bawah atau memutar)
-function ukirJurang(W,pts,sd){
- const half=SIZE/2,H=W.H,nrm=W.nrm,mask=W.mask,TD=W.TD;
- // hitung panjang kumulatif polyline dari CP Awal (0) ke CP Akhir (1)
+// jarak minimum titik (x,z) ke bagian jalur LAIN di luar ruas obby [ti0-pad..ti1+pad]
+function distJalurLain(tr,x,z,ti0,ti1,pad=10){
+ let bd=1e9;
+ const a=Math.max(0,ti0-pad),b=Math.min(tr.length-1,ti1+pad);
+ for(let i=0;i<tr.length;i+=2){
+  if(i>=a&&i<=b)continue;
+  const d=(tr[i].x-x)**2+(tr[i].z-z)**2;
+  if(d<bd)bd=d;
+ }
+ return Math.sqrt(bd);
+}
+
+// ukir jurang curam & dalam di bawah lintasan obby agar pemain WAJIB melompat melewati obby
+// dengan pengaman keras agar tidak pernah memotong ruas jalur lain maupun area desa/ladang
+function ukirJurang(W,O,pts,ti0,ti1,sd){
+ const half=SIZE/2,H=W.H,nrm=W.nrm,mask=W.mask,TD=W.TD,tr=W.trail;
  const cum=[0];
  for(let k=1;k<pts.length;k++)cum.push(cum[k-1]+Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z));
  const totalL=cum.at(-1)||1;
  let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
  for(const p of pts){if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z}
- const pad=20;
+ const pad=16;
  const i0=clamp(((minX-pad+half)/CELL)|0,2,N-3),i1=clamp(((maxX+pad+half)/CELL)|0,2,N-3);
  const j0=clamp(((minZ-pad+half)/CELL)|0,2,N-3),j1=clamp(((maxZ+pad+half)/CELL)|0,2,N-3);
  const sm=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
+
+ // kumpulkan titik jalur lain di sekitar bounding box jurang supaya pengecekan super cepat
+ const otherPts=[];
+ const exA=Math.max(0,ti0-10),exB=Math.min(tr.length-1,ti1+10);
+ for(let i=0;i<tr.length;i++){
+  if(i>=exA&&i<=exB)continue;
+  const p=tr[i];
+  if(p.x>=minX-28&&p.x<=maxX+28&&p.z>=minZ-28&&p.z<=maxZ+28)otherPts.push(p);
+ }
 
  for(let j=j0;j<=j1;j++){
   const z=(j+.5)*CELL-half;
   for(let i=i0;i<=i1;i++){
    const x=(i+.5)*CELL-half;
-   // cari proyeksi terdekat ke segmen lintasan
    let bd=1e9,bestS=0,rimY=0;
    for(let k=0;k<pts.length-1;k++){
     const a=pts[k],b=pts[k+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
@@ -192,15 +216,23 @@ function ukirJurang(W,pts,sd){
     const px=a.x+dx*u,pz=a.z+dz*u,d=Math.hypot(x-px,z-pz);
     if(d<bd){bd=d;bestS=lerp(cum[k],cum[k+1],u)/totalL;rimY=lerp(a.bh,b.bh,u)}
    }
-   if(bd>18.5)continue;
-   // tepi CP Awal (s<0.07) dan CP Akhir (s>0.93) tetap tanah kokoh; bagian tengah diukir jadi jurang dalam & lebar (lebih lebar dari batas jalur 13m)
-   const along=sm(.055,.14,bestS)*sm(.945,.86,bestS);
+   if(bd>14.8)continue;
+   // tepi CP Awal (s<0.07) dan CP Akhir (s>0.93) tetap tanah kokoh; bagian tengah diukir jadi jurang dalam selebar koridor jalur
+   const along=sm(.06,.15,bestS)*sm(.94,.85,bestS);
    if(along<=0)continue;
-   const across=1-sm(13.2,18.2,bd);
-   const f=along*across;
+   const across=1-sm(10.8,14.6,bd);
+   let f=along*across;
    if(f<=.001)continue;
+   // jaga jangan sampai jurang memotong jalur lain atau desa/ladang
+   if(O.ramai?.blok?.(x,z))continue;
+   if(otherPts.length){
+    let od=1e9;
+    for(const op of otherPts){const d=(op.x-x)**2+(op.z-z)**2;if(d<od)od=d}
+    f*=sm(5.5,11.0,Math.sqrt(od));
+    if(f<=.001)continue;
+   }
    const q=j*N+i;
-   const depth=8.2+noise(x*.14+sd,z*.14)*1.35;
+   const depth=8.0+noise(x*.14+sd,z*.14)*1.25;
    const floorY=Math.min(H[q],rimY)-depth;
    H[q]=lerp(H[q],floorY,f);
    if(f>.12){
@@ -220,38 +252,44 @@ function ukirJurang(W,pts,sd){
  }
  // perbarui tinggi dasar (bh) tiap waypoint setelah jurang diukir agar tiang/tunggul menancap sampai dasar jurang!
  for(let k=1;k<pts.length-1;k++)pts[k].bh=W.h(pts[k].x,pts[k].z);
- return{pts:pts.map(p=>({x:p.x,z:p.z,rimY:p.origBh})),cum,totalL};
+ return{pts:pts.map(p=>({x:p.x,z:p.z,rimY:p.origBh})),cum,totalL,ti0,ti1};
 }
 
-// pasang pagar penghalang & tumpukan batu di sisi kiri-kanan tepi jurang agar pemain tidak bisa memutar di samping gerbang
-function pagarTepiJurang({G,O,A,om,r,p,sd}){
+// pasang pagar penghalang di sisi kiri-kanan tepi jurang mengikuti kontur tanah (berhenti otomatis bila dekat jalur lain/ladang)
+function pagarTepiJurang({W,G,O,A,om,r,p,ti0,ti1,sd}){
  const grp=new T.Group(),kt=new Kit();
  const cY=Math.cos(p.yaw),sY=Math.sin(p.yaw);
+ const step=2.1;
  for(const side of[-1,1]){
-  const x0=side*1.55,x1=side*13.8;
-  const nSeg=5;
-  for(let j=0;j<nSeg;j++){
-   const lx0=lerp(x0,x1,j/nSeg),lx1=lerp(x0,x1,(j+1)/nSeg),lm=(lx0+lx1)/2;
-   const wx0=p.x+lx0*cY,wz0=p.z-lx0*sY,h0=W_hSafe(A,p,wx0,wz0);
-   const wx1=p.x+lx1*cY,wz1=p.z-lx1*sY,h1=W_hSafe(A,p,wx1,wz1);
-   const y0=h0-p.origBh,y1=h1-p.origBh;
-   batang(kt,om.kulit,V(lx0,y0-.45,0),V(lx0,y0+1.15,0),.072,.058,sd+side*17+j*7,{sg:7});
-   batang(kt,om.papan,V(lx0,y0+.88,0),V(lx1,y1+.88,0),.044,.040,sd+side*23+j*5,{sg:6});
-   batang(kt,om.gelap,V(lx0,y0+.44,0),V(lx1,y1+.44,0),.040,.038,sd+side*31+j*5,{sg:6});
-   if(j==nSeg-1)batang(kt,om.kulit,V(lx1,y1-.45,0),V(lx1,y1+1.15,0),.072,.058,sd+side*41,{sg:7});
-   // pita peringatan merah di tiap tiang pagar tepi jurang
-   if(j%2==0&&om.kain)kt.add(om.kain,new T.PlaneGeometry(.055,.26,1,4),lx0,y0+.98,.05,0,sd+j,.15,0xd93822);
+  const xs=[side*1.55];
+  for(let d=1.55+step;d<=12.4;d+=step){
+   const wx=p.x+side*d*cY,wz=p.z-side*d*sY;
+   if(O.ramai?.blok?.(wx,wz))break;
+   if(distJalurLain(W.trail,wx,wz,ti0,ti1,9)<5.2)break;
+   const dh=Math.abs(W.h(wx,wz)-p.origBh);
+   if(dh>5.5)break;
+   xs.push(side*d);
   }
-  // dinding tumbukan fisik di samping gerbang sehingga pemain diarahkan masuk gerbang checkpoint
-  const mx=p.x+side*7.7*cY,mz=p.z-side*7.7*sY;
-  O.walls.push({x:mx,z:mz,c:cY,s:sY,hw:6.15,hd:.35,y0:p.origBh-3,h:6,low:true});
+  if(xs.length<2)continue;
+  for(let j=0;j<xs.length-1;j++){
+   const lx0=xs[j],lx1=xs[j+1];
+   const wx0=p.x+lx0*cY,wz0=p.z-lx0*sY,h0=W.h(wx0,wz0);
+   const wx1=p.x+lx1*cY,wz1=p.z-lx1*sY,h1=W.h(wx1,wz1);
+   const y0=h0-p.origBh,y1=h1-p.origBh;
+   batang(kt,om.kulit,V(lx0,y0-.85,0),V(lx0,y0+1.10,0),.070,.056,sd+side*17+j*7,{sg:7});
+   batang(kt,om.papan,V(lx0,y0+.85,0),V(lx1,y1+.85,0),.042,.038,sd+side*23+j*5,{sg:6});
+   batang(kt,om.gelap,V(lx0,y0+.42,0),V(lx1,y1+.42,0),.038,.036,sd+side*31+j*5,{sg:6});
+   if(j==xs.length-2)batang(kt,om.kulit,V(lx1,y1-.85,0),V(lx1,y1+1.10,0),.070,.056,sd+side*41,{sg:7});
+   if(j%2==0&&om.kain)kt.add(om.kain,new T.PlaneGeometry(.055,.26,1,4),lx0,y0+.95,.05,0,sd+j,.15,0xd93822);
+  }
+  const xMin=Math.min(xs[0],xs.at(-1)),xMax=Math.max(xs[0],xs.at(-1)),mid=(xMin+xMax)/2,hw=(xMax-xMin)/2;
+  const mx=p.x+mid*cY,mz=p.z-mid*sY;
+  O.walls.push({x:mx,z:mz,c:cY,s:sY,hw,hd:.35,y0:p.origBh-4,h:8,low:true});
  }
  grp.add(kt.out().obj);
  grp.position.set(p.x,p.origBh,p.z);grp.rotation.y=p.yaw;
  G.add(grp);
 }
-let _curW=null;
-const W_hSafe=(A,p,x,z)=>_curW?_curW.h(x,z):p.origBh;
 
 // hitung jarak datar dan arah antar 2 titik
 const segInfo=(x0,z0,x1,z1)=>{
@@ -284,16 +322,16 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
   const lv=si+1,diff=totalSegs>1?si/(totalSegs-1):1;
   const th=si==totalSegs-1?SUMMIT:THEMES[si%THEMES.length];
 
-  // panjang lintasan megah & mengalir dengan jarak lompat yang selalu pas dijangkau
+  // panjang lintasan megah & mengalir dengan jarak lompat yang nyaman TANPA sprint
   const isLong=th.id=='batang'||th.id=='jembatan';
-  const nPieces=isLong?7:Math.min(10,7+Math.floor(diff*3));
-  const stepTi=isLong?2.55:1.68;
+  const nPieces=isLong?7:Math.min(9,7+Math.floor(diff*2));
+  const stepTi=isLong?1.95:1.30;
   const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
   const span=Math.ceil(totalSteps*stepTi)+2;
-  const lo=Math.max(si==0&&O.ramai?88:14,pA.i+10),hi=Math.min(tr.length-span-6,pB.i-span-8);
+  const lo=Math.max(si==0&&O.ramai?110:14,pA.i+10),hi=Math.min(tr.length-span-6,pB.i-span-8);
   if(hi<=lo)continue;
 
-  const mid=clamp(Math.round(lerp(pA.i,pB.i,.48)),lo,hi);
+  const mid=clamp(Math.round(lerp(pA.i,pB.i,.50)),lo,hi);
   let best=-1;
   for(const strict of[true,false]){
    const maxOff=Math.max(mid-lo,hi-mid);
@@ -301,14 +339,25 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     for(const sg of[1,-1]){
      const c=mid+off*sg;
      if(c<lo||c>hi)continue;
-     const p=tr[c],p2=tr[Math.min(tr.length-1,c+span)];
-     const posR=strict?15:9;
+     const cEnd=Math.min(tr.length-1,c+span);
+     const p=tr[c],p2=tr[cEnd];
+     const posR=strict?16:10;
      if(W.pos.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<posR||Math.hypot(q.x-p2.x,q.z-p2.z)<posR))continue;
-     if(O.ramai?.blok&&(O.ramai.blok(p.x,p.z)||O.ramai.blok(p2.x,p2.z)))continue;
-     if(W.bridge&&(Math.hypot(W.bridge.x-p.x,W.bridge.z-p.z)<(strict?20:13)||Math.hypot(W.bridge.x-p2.x,W.bridge.z-p2.z)<(strict?20:13)))continue;
+     if(W.bridge&&(Math.hypot(W.bridge.x-p.x,W.bridge.z-p.z)<(strict?22:14)||Math.hypot(W.bridge.x-p2.x,W.bridge.z-p2.z)<(strict?22:14)))continue;
      if(strict&&(O.logs.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11)||O.lows.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11)))continue;
      if(O.obbySegs.some(q=>Math.hypot(q.startX-p.x,q.startZ-p.z)<28))continue;
-     if(strict){const u=dir(c),v=dir(Math.min(tr.length-1,c+Math.min(12,span)));if(u[0]*v[0]+u[1]*v[1]<.62)continue}
+     // pastikan tidak menabrak desa/ladang maupun ruas jalur lain (switchback) di sekitarnya
+     let bad=false;
+     const minOther=strict?20:14.5;
+     for(let s=0;s<=4;s++){
+      const qi=clamp(Math.round(lerp(c,cEnd,s/4)),2,tr.length-3),qp=tr[qi],qd=dir(qi);
+      if(O.ramai?.blok){
+       if(O.ramai.blok(qp.x,qp.z)||O.ramai.blok(qp.x-qd[1]*10,qp.z+qd[0]*10)||O.ramai.blok(qp.x+qd[1]*10,qp.z-qd[0]*10)){bad=true;break}
+      }
+      if(distJalurLain(tr,qp.x,qp.z,c,cEnd,10)<minOther){bad=true;break}
+     }
+     if(bad)continue;
+     if(strict){const u=dir(c),v=dir(Math.min(tr.length-1,c+Math.min(12,span)));if(u[0]*v[0]+u[1]*v[1]<.65)continue}
      best=c;break;
     }
     if(best>=0)break;
@@ -319,7 +368,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
   const segId=O.obbySegs.length;
   const plats=[];
-  const addPl=(pl)=>{O.obby.push(pl);plats.push(pl);zones.push([pl.x,pl.z,(pl.shape=='cyl'?pl.r:Math.max(pl.hw,pl.hd))+.55]);return pl};
+  const addPl=(pl)=>{O.obby.push(pl);plats.push(pl);zones.push([pl.x,pl.z,(pl.shape=='cyl'?pl.r:Math.max(pl.hw,pl.hd))+.65]);return pl};
 
   // bangun daftar waypoint lintasan di sepanjang jalur gunung (mengikuti kontur + melayang tinggi di atas lereng!)
   const pts=[];
@@ -328,32 +377,42 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    const ti=clamp(Math.round(best+k*stepTi),4,tr.length-5);
    const tp=tr[ti],td=dir(ti),tnx=-td[1],tnz=td[0],yaw=Math.atan2(td[0],td[1]);
    const f=k/totalSteps;
-   // mulai di altar tinggi (+0.95m), lalu naik dramatis sampai +2.1m..+3.3m di atas lereng gunung
+   // mulai di altar tinggi (+0.95m), lalu naik dramatis sampai +2.0m..+3.0m di atas lereng gunung
    const arc=Math.sin(f*Math.PI);
-   const targetLift=.95+arc*lerp(1.45,2.35,diff);
+   const targetLift=.95+arc*lerp(1.35,2.05,diff);
    let lat=0;
    if(k>0&&k<totalSteps){
-    if(th.id=='tunggul'||th.id=='kombo'||th.id=='puncak')lat=(k%2?1:-1)*lerp(.45,.66,diff);
-    else if(th.id=='batang'||th.id=='dahan')lat=(k%2?1:-1)*.42;
-    else if(th.id=='reruntuhan')lat=Math.sin(k*1.1)*.38;
+    if(th.id=='tunggul'||th.id=='kombo'||th.id=='puncak')lat=(k%2?1:-1)*lerp(.26,.38,diff);
+    else if(th.id=='batang'||th.id=='dahan')lat=(k%2?1:-1)*.26;
+    else if(th.id=='reruntuhan')lat=Math.sin(k*1.1)*.24;
    }
    const x=tp.x+tnx*lat,z=tp.z+tnz*lat,bh=W.h(x,z);
    let y=bh+targetLift;
-   if(k>0&&!isLong){
-    // untuk pijakan loncat (bukan ramp miring), jaga lonjakan tinggi wajar tapi tetap tinggi di atas tanah
-    const maxStep=Math.max(.68,bh-pts[k-1].bh+.48);
+   if(k>0){
+    // jaga lonjakan vertikal selalu nyaman dilompati tanpa sprint
+    const maxStep=isLong?.68:.40;
     if(y-curH>maxStep)y=curH+maxStep;
+    if(y-curH<-.85)y=curH-.85;
     if(y<bh+.95)y=bh+.98;
    }
    curH=y;
    pts.push({ti,x,z,y,bh,origBh:bh,yaw,nx:tnx,nz:tnz,dx:td[0],dz:td[1]});
   }
 
+  const ti0=pts[0].ti,ti1=pts.at(-1).ti;
   // ukir jurang dalam di bawah lintasan obby (sebelum membuat tiang/tunggul agar menancap ke dasar jurang!)
-  const jurang=ukirJurang(W,pts,si*79+M.seed);
+  const jurang=ukirJurang(W,O,pts,ti0,ti1,si*79+M.seed);
+  // daftarkan zona bebas vegetasi/batu di sepanjang jurang agar pohon & batu tidak melayang di dinding tebing jurang
+  for(let k=0;k<pts.length;k++){
+   const p=pts[k];
+   zones.push([p.x,p.z,k==0||k==pts.length-1?4.2:6.5]);
+   if(k>0&&k<pts.length-1){
+    zones.push([p.x+p.nx*5.5,p.z+p.nz*5.5,4.8],[p.x-p.nx*5.5,p.z-p.nz*5.5,4.8]);
+   }
+  }
   // pasang pagar pengaman & penghalang fisik di kiri-kanan tepi jurang awal dan akhir
-  pagarTepiJurang({G,O,A,om,r,p:pts[0],sd:si*83+1});
-  pagarTepiJurang({G,O,A,om,r,p:pts.at(-1),sd:si*83+9});
+  pagarTepiJurang({W,G,O,A,om,r,p:pts[0],ti0,ti1,sd:si*83+1});
+  pagarTepiJurang({W,G,O,A,om,r,p:pts.at(-1),ti0,ti1,sd:si*83+9});
 
   // 1) CHECKPOINT AWAL (Altar Cincin Cahaya Mount Pixi)
   const pStart=pts[0];
@@ -377,7 +436,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    for(const sx of[-hw*.85,hw*.85]){
     batang(kt,om.kulit,V(sx,-dy/2-.08,-hd),V(sx,dy/2-.08,hd),.06,.055,si*19+sx,{sg:7});
     batang(kt,om.papan,V(sx,-dy/2+.65,-hd),V(sx,dy/2+.75,hd),.036,.034,si*23+sx,{sg:6});
-    batang(kt,om.kulit,V(sx,-dy/2-.35,-hd),V(sx,-dy/2+.70,-hd),.05,.045,si*29+sx,{sg:6});
+    batang(kt,om.kulit,V(sx,-dy/2-.85,-hd),V(sx,-dy/2+.70,-hd),.05,.045,si*29+sx,{sg:6});
    }
    rg.add(kt.out().obj);rg.position.set(info.mx,(ry0+ry1)/2,info.mz);rg.rotation.y=info.yaw;
    G.add(rg);
@@ -393,16 +452,15 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    else if(th.id=='puncak')kind=['batang','jembatan','tunggul','reruntuhan','rakit','dahan'][k%6];
 
    if(kind=='batang'){
-    // BATANG POHON TUMBANG MIRING MELAYANG (khas Mount Pixi!)
-    // bentangkan batang dari dekat prev menuju pt dengan celah lompat yang jelas (~1.0-1.25m)
+    // BATANG POHON TUMBANG MIRING MELAYANG (celah lompat nyaman tanpa sprint: 0.60 - 0.85m)
     const info=segInfo(prev.x,prev.z,pt.x,pt.z);
-    const gap=lerp(.95,1.25,diff);
-    const usable=Math.max(2.0,info.len-gap);
+    const gap=lerp(.60,.85,diff);
+    const usable=Math.max(2.1,info.len-gap);
     const sx=pt.x-info.dx*(usable*.5),sz=pt.z-info.dz*(usable*.5);
     const ex=pt.x+info.dx*(usable*.5),ez=pt.z+info.dz*(usable*.5);
     const y0=lerp(prev.y,pt.y,.25),y1=pt.y;
     const mx=(sx+ex)/2,mz=(sz+ez)/2,my=(y0+y1)/2;
-    const hd=usable/2,hw=lerp(.46,.36,diff);
+    const hd=usable/2,hw=lerp(.52,.42,diff);
     const grp=new T.Group(),kt=new Kit();
     // batang utama tebal berkulit kayu + sedikit cabang di sisi agar tampak seperti pohon asli
     const dy=y1-y0;
@@ -434,13 +492,13 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     addPl({seg:segId,idx:k,shape:'box',ramp:true,x:mx,z:mz,y:my,y0,y1,baseX:mx,baseZ:mz,baseY:my,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.14,hd:hd+.12,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
    }else if(kind=='jembatan'){
-    // JEMBATAN PAPAN KAYU TINGGI BERPAGAR DENGAN CELAH LOMPAT (khas Mount Pixi!)
+    // JEMBATAN PAPAN KAYU TINGGI BERPAGAR DENGAN CELAH LOMPAT NYAMAN TANPA SPRINT
     const info=segInfo(prev.x,prev.z,pt.x,pt.z);
-    const gap=lerp(.95,1.30,diff);
-    const usable=Math.max(2.0,info.len-gap);
+    const gap=lerp(.60,.86,diff);
+    const usable=Math.max(2.1,info.len-gap);
     const y0=lerp(prev.y,pt.y,.3),y1=pt.y;
     const mx=pt.x,mz=pt.z,my=(y0+y1)/2,dy=y1-y0;
-    const hw=lerp(.78,.62,diff),hd=usable/2;
+    const hw=lerp(.82,.68,diff),hd=usable/2;
     const grp=new T.Group(),kt=new Kit();
     const nP=Math.max(4,Math.round(hd*2/.36)),pd=(hd*2)/nP;
     for(let j=0;j<nP;j++){
@@ -468,23 +526,22 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
    }else if(kind=='tunggul'){
     // TUNGGUL POHON RAKSASA BERTINGKAT (khas Mount Pixi!)
-    const rad=lerp(.98,.78,diff);
+    const rad=lerp(1.02,.84,diff);
     const colH=Math.max(1.2,pt.y-pt.bh+.75);
-    const baseDy=pt.bh-pt.y;
     const grp=new T.Group();
     grp.add(mesh(tunggulRaksasa(rad,colH,sd),om.kulit));
     // penampang atas serat kayu datar
     grp.add(mesh(new T.CylinderGeometry(rad*.86,rad*.90,.06,14),om.papan,0,-.02,0));
-    batuDasar(grp,A,r,baseDy,rad*1.05,5);
+    batuDasar(grp,A,r,pt.x,pt.z,pt.y,0,rad*1.05,5);
     grp.position.set(pt.x,pt.y,pt.z);
     G.add(grp);
-    addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:1,s:0,nx:pt.nx,nz:pt.nz,r:rad+.16,hw:rad,hd:rad,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
+    addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:1,s:0,nx:pt.nx,nz:pt.nz,r:rad+.18,hw:rad,hd:rad,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
    }else if(kind=='reruntuhan'){
     // TANGGA BATU RERUNTUHAN KUNO & TEBING BATU BERTINGKAT (khas Mount Pixi!)
     const info=segInfo(prev.x,prev.z,pt.x,pt.z);
-    const hw=lerp(.95,.76,diff),hd=lerp(1.15,.95,diff);
-    const colH=Math.max(1.2,pt.y-pt.bh+.8),baseDy=pt.bh-pt.y;
+    const hw=lerp(.98,.82,diff),hd=lerp(1.08,.90,diff);
+    const colH=Math.max(1.2,pt.y-pt.bh+.8);
     const grp=new T.Group();
     // balok batu reruntuhan masif
     const mainB=mesh(papanKasar(hw*2,colH,hd*2,sd),k%2?om.batuAtas:om.batuTumpuk,0,-colH/2,0);
@@ -498,14 +555,14 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
      grp.add(mesh(new T.BoxGeometry(.16,.20,.16),om.gelap,sideX,1.12,0));
      grp.add(mesh(new T.BoxGeometry(.10,.10,.10),om.lampu,sideX,1.12,0));
     }
-    batuDasar(grp,A,r,baseDy,Math.max(hw,hd),5);
+    batuDasar(grp,A,r,pt.x,pt.z,pt.y,info.yaw,Math.max(hw,hd),5);
     grp.position.set(pt.x,pt.y,pt.z);grp.rotation.y=info.yaw;
     G.add(grp);
-    addPl({seg:segId,idx:k,shape:'box',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.12,hd:hd+.12,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
+    addPl({seg:segId,idx:k,shape:'box',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.14,hd:hd+.14,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
    }else if(kind=='dahan'){
     // DEK KAYU GANTUNG NAIK-TURUN DI ANTARA TIANG BAMBU/KAYU TINGGI
-    const rad=lerp(.82,.66,diff),ampY=lerp(.28,.48,diff),spd=lerp(1.35,2.05,diff);
+    const rad=lerp(.88,.76,diff),ampY=lerp(.24,.38,diff),spd=lerp(1.2,1.75,diff);
     const grp=new T.Group(),kt=new Kit();
     const nP=4,wD=rad*1.75,pd=wD/nP;
     for(let j=0;j<nP;j++){
@@ -531,12 +588,12 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:cY,s:sY,nx:pt.nx,nz:pt.nz,r:rad+.18,hw:rad,hd:rad,amp:ampY,ampX:0,spd,ph:k*1.4+si*.8,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
    }else{
-    // RAKIT TALI GESER & PAPAN LAPUK TINGGI (kombinasi menantang)
+    // RAKIT TALI GESER & PAPAN LAPUK TINGGI (kombinasi menantang, nyaman tanpa sprint)
     const isFrag=(k%2==0);
-    const hw=lerp(.74,.58,diff),hd=lerp(.82,.64,diff);
+    const hw=lerp(.80,.66,diff),hd=lerp(.84,.72,diff);
     const grp=new T.Group();
     if(isFrag){
-     const holdDur=lerp(1.35,.90,diff),nP=4,pd=(hd*2-.05)/nP;
+     const holdDur=lerp(1.50,1.05,diff),nP=4,pd=(hd*2-.05)/nP;
      for(let j=0;j<nP;j++){
       const oz=-hd+pd*(j+.5)+.025;
       const plk=mesh(papanKasar(hw*2-(j==1?.08:0),.06,pd-.022,sd+j*9,true),om.lapuk,0,-.03,oz);
@@ -548,12 +605,12 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
      grp.add(kt.out().obj);
      const stG=new T.Group(),sk=new Kit(),baseDy=pt.bh-pt.y;
      for(const sx of[-hw*.58,hw*.58])batang(sk,om.gelap,V(sx,Math.min(baseDy-.4,-1.0),0),V(sx,-.10,0),.052,.042,sd+sx*6,{sg:7});
-     stG.add(sk.out().obj);batuDasar(stG,A,r,baseDy,hw*.9,4);
+     stG.add(sk.out().obj);batuDasar(stG,A,r,pt.x,pt.z,pt.y,pt.yaw,hw*.9,4);
      stG.position.set(pt.x,pt.y,pt.z);stG.rotation.y=pt.yaw;G.add(stG);
      grp.position.set(pt.x,pt.y,pt.z);grp.rotation.y=pt.yaw;G.add(grp);
-     addPl({seg:segId,idx:k,shape:'box',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:Math.cos(pt.yaw),s:Math.sin(pt.yaw),nx:pt.nx,nz:pt.nz,r:Math.hypot(hw,hd)+.18,hw:hw+.12,hd:hd+.12,amp:0,ampX:0,spd:0,ph:0,fragile:true,holdDur,fState:0,fT:0,mesh:grp,isEnd:false});
+     addPl({seg:segId,idx:k,shape:'box',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:Math.cos(pt.yaw),s:Math.sin(pt.yaw),nx:pt.nx,nz:pt.nz,r:Math.hypot(hw,hd)+.18,hw:hw+.14,hd:hd+.14,amp:0,ampX:0,spd:0,ph:0,fragile:true,holdDur,fState:0,fT:0,mesh:grp,isEnd:false});
     }else{
-     const ampX=lerp(.85,1.35,diff),spd=lerp(1.2,1.95,diff),kt=new Kit();
+     const ampX=lerp(.55,.88,diff),spd=lerp(1.05,1.65,diff),kt=new Kit();
      const nP=4,pd=(hd*2-.04)/nP;
      for(let j=0;j<nP;j++)kt.add(j%2?om.papan:om.gelap,papanKasar(hw*2,.065,pd-.016,sd+j*5),0,-.032,-hd+pd*(j+.5)+.02);
      for(const sx of[-hw*.72,hw*.72]){
@@ -595,13 +652,25 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    for(const sx of[-hw*.85,hw*.85]){
     batang(kt,om.kulit,V(sx,-dy/2-.08,-hd),V(sx,dy/2-.08,hd),.06,.055,si*31+sx,{sg:7});
     batang(kt,om.papan,V(sx,-dy/2+.75,-hd),V(sx,dy/2+.65,hd),.036,.034,si*37+sx,{sg:6});
-    batang(kt,om.kulit,V(sx,dy/2-.35,hd),V(sx,dy/2+.70,hd),.05,.045,si*43+sx,{sg:6});
+    batang(kt,om.kulit,V(sx,dy/2-.85,hd),V(sx,dy/2+.70,hd),.05,.045,si*43+sx,{sg:6});
    }
    rg.add(kt.out().obj);rg.position.set(info.mx,(ry0+ry1)/2,info.mz);rg.rotation.y=info.yaw;
    G.add(rg);
    addPl({seg:segId,idx:totalSteps,shape:'box',ramp:true,x:info.mx,z:info.mz,y:(ry0+ry1)/2,y0:ry0,y1:ry1,baseX:info.mx,baseZ:info.mz,baseY:(ry0+ry1)/2,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.14,hd:hd+.14,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:rg,isEnd:false});
   }
 
-  O.obbySegs.push({id:segId,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,plats,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,done:false,warnT:0});
+  O.obbySegs.push({id:segId,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,done:false,warnT:0});
  }
+ // helper pengecekan area obby/jurang supaya undakan, patok, batang, sampah & NPC tidak melayang di jurang
+ O.inObby=(x,z,pad=4)=>{
+  for(const sg of O.obbySegs){
+   const ps=sg.jurang?.pts;if(!ps)continue;
+   for(let k=0;k<ps.length-1;k++){
+    const a=ps[k],b=ps[k+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
+    const u=clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0,1);
+    if(Math.hypot(x-(a.x+dx*u),z-(a.z+dz*u))<12.5+pad)return true;
+   }
+  }
+  return false;
+ };
 }
