@@ -123,9 +123,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
   const lv=si+1,diff=totalSegs>1?si/(totalSegs-1):1;
   const tp=si==totalSegs-1?EKSTREM:TYPES[si%TYPES.length];
   const nPlat=Math.min(9,5+Math.floor(diff*4+.25));
-  const stepIdx=lerp(1.36,1.64,diff);
+  const stepIdx=lerp(1.16,1.38,diff);
   const span=Math.ceil(nPlat*stepIdx)+4;
-  const lo=Math.max(14,pA.i+12),hi=Math.min(tr.length-span-6,pB.i-span-8);
+  const lo=Math.max(si==0&&O.ramai?48:14,pA.i+12),hi=Math.min(tr.length-span-6,pB.i-span-8);
   if(hi<=lo)continue;
   const mid=clamp(Math.round(lerp(pA.i,pB.i,.50)),lo,hi);
   let best=-1;
@@ -138,6 +138,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
      const p=tr[c],p2=tr[Math.min(tr.length-1,c+span)];
      const posR=strict?15:9;
      if(W.pos.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<posR||Math.hypot(q.x-p2.x,q.z-p2.z)<posR))continue;
+     if(O.ramai?.blok&&(O.ramai.blok(p.x,p.z)||O.ramai.blok(p2.x,p2.z)))continue;
      if(W.bridge&&(Math.hypot(W.bridge.x-p.x,W.bridge.z-p.z)<(strict?20:13)||Math.hypot(W.bridge.x-p2.x,W.bridge.z-p2.z)<(strict?20:13)))continue;
      if(strict&&(O.logs.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11)||O.lows.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11)))continue;
      if(O.obbySegs.some(q=>Math.hypot(q.startX-p.x,q.startZ-p.z)<24))continue;
@@ -172,15 +173,15 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    else if(tp.id=='ekstrem')kind=['titian','geser','rapuh','lift'][k%4];
 
    const lat=isStart||isEnd?0:
-    kind=='titian'?((k%2?1:-1)*(.26+diff*.22)):
-    kind=='tangga'?((k%2?1:-1)*lerp(.80,1.12,diff)):
+    kind=='titian'?((k%2?1:-1)*(.22+diff*.18)):
+    kind=='tangga'?((k%2?1:-1)*lerp(.52,.78,diff)):
     kind=='geser'?0:
-    ((k%2?1:-1)*(.45+r()*(.25+diff*.28)));
+    ((k%2?1:-1)*(.34+r()*(.20+diff*.22)));
    const px=tpPt.x+tnx*lat,pz=tpPt.z+tnz*lat;
    const baseH=W.h(px,pz);
-   const extraLift=kind=='tangga'?(.48+(k%3)*.22):(.46+(k%2)*lerp(.14,.28,diff)+(isEnd?.12:0));
+   const extraLift=kind=='tangga'?(.46+(k%3)*.16):(.44+(k%2)*lerp(.12,.22,diff)+(isEnd?.10:0));
    let py=baseH+extraLift;
-   if(k>0&&py-prevY>.78)py=prevY+.76;
+   if(k>0&&py-prevY>.52)py=prevY+.50;
    if(py<baseH+.36)py=baseH+.38;
    prevY=py;
 
@@ -239,7 +240,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     const rail=new T.Group(),rk=new Kit(),spanX=ampX+hw+.58,cY_=Math.cos(pyaw),sY_=Math.sin(pyaw);
     for(const e of[-1,1]){
      const rx=px+e*spanX*cY_,rz=pz-e*spanX*sY_,rh=W.h(rx,rz)-py;
-     batang(rk,om.kulit,V(e*spanX,rh-.45,0),V(e*spanX,.38,0),.072,.058,sd+e*11,{sg:9});
+     batang(rk,om.kulit,V(e*spanX,Math.min(rh-.45,-.6),0),V(e*spanX,Math.max(.38,rh+.52),0),.072,.058,sd+e*11,{sg:9});
      for(const sz of[-hd*.65,hd*.65])lilit(rk,V(e*spanX,-.10,sz*.25),V(0,1,0),.076,3,sd+e);
     }
     for(const sz of[-hd*.62,hd*.62]){
@@ -294,7 +295,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     const gd=new T.Group(),gk=new Kit(),gx=rad+.14,cY_=Math.cos(pyaw),sY_=Math.sin(pyaw);
     for(const e of[-1,1]){
      const rx=px+e*gx*cY_,rz=pz-e*gx*sY_,rh=W.h(rx,rz)-py;
-     batang(gk,om.kulit,V(e*gx,rh-.45,0),V(e*gx,ampY+.75,0),.055,.046,sd+e*9,{sg:8});
+     batang(gk,om.kulit,V(e*gx,Math.min(rh-.45,-.6),0),V(e*gx,Math.max(ampY+.75,rh+.55),0),.055,.046,sd+e*9,{sg:8});
      lilit(gk,V(e*gx,ampY+.62,0),V(0,1,0),.058,3,sd+e);
     }
     batang(gk,om.bambu,V(-gx-.08,ampY+.66,0),V(gx+.08,ampY+.66,0),.034,.032,sd+17,{sg:7});
@@ -310,7 +311,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     batuDasar(grp,A,r,baseDy,rad,5);
    }else{
     // batu loncatan alami & tunggul kayu gunung bergantian
-    rad=lerp(.72,.56,diff);
+    rad=lerp(.76,.58,diff);
     if((k+si)%2==0){
      grp.add(mesh(batuDatar(r,rad,colH,sd),k%3==0?om.batuAtas:om.batu));
      batuDasar(grp,A,r,baseDy,rad,4);
