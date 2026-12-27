@@ -7,10 +7,14 @@ export const BAJU_V=/*glsl*/`
 vec3 lgn_(vec3 p,out float R,out float t){float s=p.x<0.?-1.:1.;vec3 a=vec3(.168*s,1.42,-.015),b=vec3(.262*s,1.165,-.03),c=vec3(.300*s,.925,.03),u=b-a,v=c-b;float q=clamp(dot(p-a,u)/dot(u,u),0.,1.),w=clamp(dot(p-b,v)/dot(v,v),0.,1.);vec3 A=a+u*q,B=b+v*w;
  if(distance(p,A)<distance(p,B)){R=mix(.047,.038,q)+.003*sin(q*3.14);t=q*.5;return A;}R=mix(.038,.026,w)+.006*sin(min(w*1.7,1.)*3.14);t=.5+w*.5;return B;}
 float gelembung_(float v){return sqrt(abs(sin(v*3.14159)));}
-/* g = model baju, mt = sedang memakai jas hujan (lengan dirampingkan supaya tidak menembus) */
-void baju_(float g,float mt,inout vec3 p,inout vec3 n){float a=abs(p.x),ln=smoothstep(-.004,.014,a-.176-(1.40-p.y)*.09)*step(p.y,1.45),R,t;vec3 A=lgn_(p,R,t);
- if(g>.5&&g<1.5){float bd=smoothstep(.87,.92,p.y)*smoothstep(1.47,1.42,p.y);p+=n*mix(bd*(.002+.010*gelembung_(p.y/.062)),(.003+.014*gelembung_(t*8.5))*smoothstep(1.,.93,t),ln)*(1.-.85*mt);}
- else if(g>1.5&&g<2.5)p-=n*.003;else if(g>3.5){float k=smoothstep(.285,.30,t)*ln;p+=n*.007*(1.-k)*ln*smoothstep(.12,.28,t);vec3 d=normalize(p-A);p=mix(p,A+d*R,k);n=normalize(mix(n,d,k));}
+/* g = model baju, mt = sedang memakai jas hujan (lengan dirampingkan supaya tidak menembus), jk = 0..1 jaket tebal */
+void baju_(float g,float mt,float jk,inout vec3 p,inout vec3 n){float a=abs(p.x),ln=smoothstep(-.004,.014,a-.176-(1.40-p.y)*.09)*step(p.y,1.45),R,t;vec3 A=lgn_(p,R,t);
+ float jM=jk>.001?mix(smoothstep(.24,.78,jk),smoothstep(.04,.48,jk),ln):0.;
+ if(g>.5&&g<1.5){float bd=smoothstep(.87,.92,p.y)*smoothstep(1.47,1.42,p.y);p+=n*mix(bd*(.002+.010*gelembung_(p.y/.062)),(.003+.014*gelembung_(t*8.5))*smoothstep(1.,.93,t),ln)*(1.-.85*mt)*(1.-jM);}
+ else if(g>1.5&&g<2.5)p-=n*.003*(1.-jM);else if(g>3.5){float k=smoothstep(.285,.30,t)*ln*(1.-jM);p+=n*.007*(1.-k)*ln*smoothstep(.12,.28,t)*(1.-jM);vec3 d=normalize(p-A);p=mix(p,A+d*R,k);n=normalize(mix(n,d,k));}
+ if(jM>.001){float bd=smoothstep(.86,.91,p.y)*smoothstep(1.48,1.42,p.y);float col=smoothstep(1.42,1.48,p.y)*smoothstep(1.56,1.50,p.y)*(1.-ln);
+  float puff=mix(bd*(.011+.018*gelembung_(p.y/.072))+col*.019,(.010+.017*gelembung_(t*7.5))*smoothstep(1.,.91,t),ln);
+  p+=n*puff*jM*(1.-.88*mt);}
  p-=n*mt*(.004+.011*ln+.026*smoothstep(1.24,1.36,p.y)*smoothstep(.08,.15,a));}
 /* jas hujan: q.x sudut keliling, q.y jarak dari leher (negatif = tudung); d = pergeseran tanpa ransel; on = 0..1 dipakai */
 void ponco_(vec3 d,float np,float on,float lag,float sd,vec2 q,inout vec3 p,inout vec3 n){p+=d*np;float s=max(q.y,0.),f=s*s,a=q.x*6.28318,w=.30+uWind.z*.9+lag*.35,t=uTime*(2.6+1.6*uWind.z)+sd;
@@ -22,7 +26,7 @@ export const BAJU_F=/*glsl*/`
 float hK_=0.,gK_=1.;
 #define GR_(d,t,q) smoothstep(t+q,t-q,abs(d))
 float lj_(float x,float w,float f){float d=abs(fract(x)-.5);return smoothstep(w+f,w-f,d);}
-void kain_(float g,vec3 p,vec3 A,vec3 B,vec3 S,inout vec3 c,inout float ro){float a=abs(p.x),sg=p.x<0.?-1.:1.,fr=smoothstep(.03,.05,p.z),wx=fwidth(p.x)+1e-5,wy=fwidth(p.y)+1e-5,wl=length(fwidth(p))+1e-5;float dl=a-.176-(1.40-p.y)*.09,ln=smoothstep(-wl,wl,dl)*step(p.y,1.45);
+void kain_(float g,float jk,vec3 p,vec3 A,vec3 B,vec3 S,inout vec3 c,inout float ro){float a=abs(p.x),sg=p.x<0.?-1.:1.,fr=smoothstep(.03,.05,p.z),wx=fwidth(p.x)+1e-5,wy=fwidth(p.y)+1e-5,wl=length(fwidth(p))+1e-5;float dl=a-.176-(1.40-p.y)*.09,ln=smoothstep(-wl,wl,dl)*step(p.y,1.45);
  vec3 a0=vec3(.168*sg,1.42,-.015),b0=vec3(.262*sg,1.165,-.03),c0=vec3(.300*sg,.925,.03);float tu=dot(p-a0,b0-a0)/dot(b0-a0,b0-a0),tf=dot(p-b0,c0-b0)/dot(c0-b0,c0-b0),t=tu<1.&&tf<.02?clamp(tu,0.,1.)*.5:.5+clamp(tf,0.,1.)*.5;
  float zp=GR_(a,.0042,wx)*fr,sm=GR_(dl,.0013,wl)*step(1.20,p.y)*step(p.y,1.45),tt=.6+.4*step(.5,fract(p.y*330.));c=A;
  if(g<.5){/* jaket gunung dua warna */float yk=max(smoothstep(1.3885-wy,1.3885+wy,p.y),smoothstep(.985+wy,.985-wy,p.y)*ln);c=mix(A,B,yk);}
@@ -36,6 +40,37 @@ void kain_(float g,vec3 p,vec3 A,vec3 B,vec3 S,inout vec3 c,inout float ro){floa
  else{/* kaus lengan pendek */float k=smoothstep(.29-wl*2.,.29+wl*2.,t)*ln,hm=GR_(t-.268,.004,wl*2.)*ln;c*=.95+.08*texture2D(tNoise,p.xy*9.).r;c*=1.-.30*max(hm,max(sm,GR_(p.y-.885,.0014,wy)));
   /* sablon gunung kecil di dada */vec2 m=vec2(p.x,p.y-1.225);float g1=max(abs(m.x+.012)*1.25+m.y-.052,-m.y),g2=max(abs(m.x-.030)*1.25+m.y-.034,-m.y),gm=smoothstep(wx,-wx,min(g1,g2))*fr;float sl=smoothstep(wx,-wx,g1)*step(.031+.006*sin(m.x*260.),m.y);c=mix(c,vec3(.80,.77,.70),gm*(1.-.55*sl));
   float n=texture2D(tNoise,p.xy*6.+p.z*4.).r;c=mix(c,S*(.98+.22*n),k);ro=mix(.92,.55,k);gK_=1.-k;hK_=0.;}
+ /* jaket tebal ekspedisi (puffer parka berlapis dengan bahu cordura gelap, strip reflektif, kerah tinggi & ritsleting naik) */
+ if(jk>.001){
+  float openF=fr*(1.-smoothstep(.01,.16,a));
+  float jCov=mix(smoothstep(.26+.34*openF,.50+.34*openF,jk),smoothstep(.04,.44,jk),ln);
+  if(jCov>.001){
+   float v=mix(p.y/.072,t*7.5,ln),e=abs(fract(v)-.5)*2.,on=mix(step(.86,p.y)*step(p.y,1.46),step(t,.92),ln);
+   float jh=smoothstep(.76,1.,e)*on;
+   /* warna parka ekspedisi kontras dengan bahu & manset cordura gelap */
+   vec3 parkaCol=mix(vec3(.78,.22,.08),mix(vec3(.10,.19,.32),A*1.15,.55),.42);
+   vec3 yokeCol=vec3(.09,.10,.12);
+   float yoke=max(smoothstep(1.365-wy,1.375+wy,p.y)*(1.-ln),step(.89,t)*ln);
+   vec3 jc=mix(parkaCol,yokeCol,yoke);
+   jc*=1.-.54*jh;
+   /* strip reflektif keselamatan di dada & lengan */
+   float ref=max(GR_(p.y-1.355,.0085,wy)*(1.-ln),GR_(t-.42,.024,wl*2.)*ln);
+   jc=mix(jc,vec3(.86,.88,.90),ref*.88);
+   /* patch ekspedisi di dada kiri */
+   float ptc=GR_(p.x-.088,.020,wx)*GR_(p.y-1.28,.013,wy)*fr;
+   jc=mix(jc,vec3(.92,.66,.14),ptc);
+   /* ritsleting badai hitam yang menutup naik saat jk 0.66..0.98 */
+   float zipY=mix(.86,1.53,smoothstep(.66,.98,jk));
+   float zipOn=step(p.y,zipY)*fr;
+   float flap=GR_(a,.013,wx)*zipOn;
+   jc=mix(jc,vec3(.07,.075,.085),flap*.92);
+   jc=mix(jc,vec3(.78,.80,.82),GR_(a,.0035,wx)*zipOn*tt);
+   /* kerah bulu/fleece hangat di leher */
+   jc=mix(jc,vec3(.13,.14,.16),smoothstep(1.465,1.48,p.y));
+   float jhK=-jh*.0048+texture2D(tNoise,vec2(p.x+p.z,p.y*.55)*5.5).r*.0045*on+flap*.0022;
+   c=mix(c,jc,jCov);ro=mix(ro,mix(.42,.22,ref),jCov);gK_=mix(gK_,.28,jCov);hK_=mix(hK_,jhK,jCov);
+  }
+ }
  }
 /* jas hujan plastik */
 void mantel_(vec2 q,vec3 p,vec3 J,bool dep,inout vec3 c,inout float ro){float w=fwidth(p.y)+fwidth(p.x)+1e-5,s=q.y;c=J;float kr=kusut_(vec2(q.x*3.4,max(s,-.4)*1.1+p.x*.4)),pj=texture2D(tNoise,vec2(q.x*2.,s*.12)).r;hK_=kr*.30+pj*.012*smoothstep(.1,.5,s);float a=abs(p.x);
