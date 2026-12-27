@@ -379,8 +379,10 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    const isLong=th.id=='batang'||th.id=='jembatan';
    const compact=availSpan<75;
    const jembatanPrau=M.id==='prau'&&ord===1&&th.id==='jembatan';
-   const nPieces=jembatanPrau?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
-   const stepTi=jembatanPrau?2.15:isLong?1.90:1.30;
+   const tunggulPrau=M.id==='prau'&&ord===2&&th.id==='tunggul';
+   const langkahRata=jembatanPrau||tunggulPrau;
+   const nPieces=langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
+   const stepTi=jembatanPrau?2.15:(isLong||tunggulPrau)?1.90:1.30;
    const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
    const span=Math.ceil(totalSteps*stepTi)+2;
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
@@ -441,7 +443,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    let curH=0;
    for(let k=0;k<=totalSteps;k++){
     const ti=clamp(Math.round(best+k*stepTi),4,tr.length-5);
-    const fi=jembatanPrau&&k>0&&k<totalSteps?best+k*(Math.round(totalSteps*stepTi)/totalSteps):ti;
+    const fi=langkahRata&&k>0&&k<totalSteps?best+k*(Math.round(totalSteps*stepTi)/totalSteps):ti;
     const a=tr[Math.floor(fi)],b=tr[Math.ceil(fi)];
     const tp={x:lerp(a.x,b.x,fi%1),z:lerp(a.z,b.z,fi%1)},td=dir(ti),tnx=-td[1],tnz=td[0],yaw=Math.atan2(td[0],td[1]);
     const f=k/totalSteps;
@@ -605,7 +607,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
      batuDasar(grp,A,r,pt.x,pt.z,pt.y,0,rad*1.05,5);
      grp.position.set(pt.x,pt.y,pt.z);
      G.add(grp);
-     addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:1,s:0,nx:pt.nx,nz:pt.nz,r:rad+.18,hw:rad,hd:rad,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
+     addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:1,s:0,nx:pt.nx,nz:pt.nz,r:tunggulPrau?rad*.90:rad+.18,hw:rad,hd:rad,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
     }else if(kind=='reruntuhan'){
      // TANGGA BATU RERUNTUHAN KUNO & TEBING BATU BERTINGKAT (khas Mount Pixi!)
