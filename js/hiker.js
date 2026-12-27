@@ -96,8 +96,6 @@ export class Hiker{
   // tongkat pendaki
   this.poles=[];const pm=patch(new T.MeshStandardMaterial({color:0x9aa0a4,metalness:.85,roughness:.32}),{key:'pole'}),dk=patch(new T.MeshStandardMaterial({color:0x161616,roughness:.7}),{key:'poleb'});for(let i=0;i<2;i++){const g=new T.Group(),J_=new Map([[pm,[]],[dk,[]]]),c=(r1,r2,l,y,m)=>J_.get(m).push(new T.CylinderGeometry(r1,r2,l,10).translate(0,y,0));c(.0085,.0075,.64,-.375,pm);c(.0065,.005,.42,-.88,pm);c(.0155,.0135,.15,-.02,dk);c(.0175,.0155,.025,.062,dk);c(.0105,.0105,.05,-.66,dk);c(.004,.028,.016,-1.02,dk);c(.0035,.0015,.05,-1.105,pm);for(const[m,L]of J_){const o=new T.Mesh(mergeGeometries(L),m);o.castShadow=m==pm;g.add(o)}this.root.add(g);this.poles.push(g)}
   this.lamp=new T.Mesh(new T.CylinderGeometry(.016,.018,.02,16),new T.MeshStandardMaterial({color:0x222222,emissive:0xfff0d0,emissiveIntensity:0}));this.lamp.rotation.x=Math.PI/2;{const r=REST.head;this.lamp.position.set(0-r[0],1.70-r[1],.100-r[2]);bs.head.add(this.lamp)}
-  this.initJets();
-  this.initIron();
   this.init()}
  initJets(){if(this.jets)return;const bs=this.b;
   // pendorong repulsor realistis: inti Mach membulat + selubung api turbulen (FBM seamless) + aura kabut plasma melebar (tidak lancip)
