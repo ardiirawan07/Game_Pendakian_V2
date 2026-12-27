@@ -46,12 +46,22 @@ export class Sound{constructor(){this.on=true}
  kletak(v){this.noise(1250,.07,.24*v,'bandpass');this.c&&this.tone(620+Math.random()*120,380,.06,.05*v,'triangle')}
  isiBotol(d){if(!this.c)return;for(let i=0;i<d*24;i++){const q=i/(d*24);this.noise(700+q*q*2300+Math.random()*200,.07,.075,'bandpass',i/24);if(Math.random()<.4)this.tone(300+q*700,420+q*900,.04,.018,'sine',i/24)}}thud(){this.noise(260,.25,.7)}
  win(){if(this.c)[392,523,659,784].forEach((f,i)=>{this.tone(f,f,1.4,.06,'triangle',i*.17);this.tone(f*2,f*2,.9,.02,'sine',i*.17)})}
- // efek suara pendorong repulsor gaya Iron Man: charge-up, dengung plasma & jet dinamis, sonic boost, & power-down
+ // efek suara transformasi armor & pendorong repulsor gaya Iron Man: servo pengunci pelat, faceplate clamp, charge-up, dengung plasma & jet dinamis, sonic boost, & power-down
  repulsorOn(){if(!this.c)return;
-  this.tone(210,1480,.42,.085,'sine',0);this.tone(420,2960,.38,.038,'triangle',.02);this.tone(115,620,.35,.045,'sawtooth',0);
-  this.tone(145,44,.28,.16,'sine',.14);this.noise(980,.36,.22,'bandpass',.12);this.noise(2400,.24,.10,'highpass',.15)}
+  // klik servo mekanis saat pelat armor & faceplate helm mengunci
+  for(const[t,f1,f2]of[[0,520,880],[.11,640,1040],[.24,780,1260],[.39,920,1480],[.56,1180,460]]){
+   this.tone(f1,f2,.065,.048,'square',t);this.noise(2200+f1,.045,.075,'bandpass',t);
+  }
+  // dentuman kunci faceplate + nyala Arc Reactor & repulsor
+  this.tone(180,68,.12,.11,'triangle',.56);
+  this.tone(210,1480,.46,.085,'sine',.14);this.tone(420,2960,.40,.038,'triangle',.16);this.tone(115,620,.38,.045,'sawtooth',.14);
+  this.tone(145,44,.28,.16,'sine',.28);this.noise(980,.38,.22,'bandpass',.24);this.noise(2400,.24,.10,'highpass',.28)}
  repulsorOff(){if(!this.c)return;
-  this.tone(1320,170,.38,.075,'sine',0);this.tone(660,88,.34,.045,'triangle',.02);this.noise(1600,.26,.09,'bandpass',0)}
+  this.tone(1320,170,.38,.075,'sine',0);this.tone(660,88,.34,.045,'triangle',.02);this.noise(1600,.26,.09,'bandpass',0);
+  // servo membuka faceplate & menarik kembali armor
+  for(const[t,f1,f2]of[[.08,1120,620],[.22,820,440],[.36,540,280]]){
+   this.tone(f1,f2,.06,.038,'square',t);this.noise(1800,.04,.06,'bandpass',t);
+  }}
  repulsorBoost(){if(!this.c)return;
   this.tone(320,1750,.32,.075,'sine',0);this.tone(160,820,.26,.042,'sawtooth',0);this.tone(130,42,.24,.15,'sine',.03);
   this.noise(1400,.42,.26,'bandpass',.02);this.noise(3400,.28,.11,'highpass',.04)}

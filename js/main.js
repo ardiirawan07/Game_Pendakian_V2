@@ -55,7 +55,7 @@ const _v=new T.Vector3(),_n=[0,1,0],keys=new Set();
 const room=new Room({S,cam,keys,opt,store,snd,coarse,cid,gfx:()=>gfx,me:()=>me,W:()=>W,night:()=>U.uNight.value,ground:(x,z)=>ground(x,z),toast:(...a)=>toast(...a),open:k=>open(k),susul:p=>susul(p),devRadar:()=>devConsole.active&&devConsole.radar,coop:(from,name,kind)=>terimaCoop(from,name,kind),zz:(n,of)=>{if(S.mode!='play')return;if(S.tidur)toast('Menunggu yang lain tidur',`${n} dari ${of} pendaki sudah tidur`,4);else if(n)toast(`${n} dari ${of} pendaki sudah tidur`,'Tidur di tenda bersama-sama untuk melompat ke pagi',4)},pagi:h=>{if(S.mode!='play')return;S.time=room.time();if(S.dt&&S.tidur)malamLewat(h,true)},who:()=>({name:store.get('name',''),sex:conf.sex,col:(conf.col??0)+10*(conf.baju??0)})});
 const fmt=n=>Math.round(n).toLocaleString('id-ID'),hhmm=t=>{t=((t%24)+24)%24;const m=Math.floor(t*60);return String(m/60|0).padStart(2,'0')+'.'+String(m%60).padStart(2,'0')};
 function devNearestPos(x,z){if(!W?.pos?.length)return'-';let best=W.pos[0],bd=1e9;for(const q of W.pos){const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;best=q}}return best.name}
-function setDevFly(on,silent=false){const was=Boolean(S.devFly),want=Boolean(on)&&isDeveloper()&&S.mode=='play';if(want&&S.rest)stand();if(want&&S.carry)lepasGendong(true,true);if(want&&(S.dt||S.cine)){S.busy=false;luar()}S.devFly=want;if(!want&&me&&W){vy=0;air=me.pos.y>ground(me.pos.x,me.pos.z)+.25;S.inv=S.t+3;const nr=W.near(me.pos.x,me.pos.z,S.hint);S.hint=nr.i;aturSisiObby(S.hint)}else if(want){vy=0;air=true;S.onObby=-1;S.obbyPl=null;S.slide=S.slip=S.stum=0}if(want&&!was){snd.start();if(!silent)snd.repulsorOn()}else if(!want&&was){snd.fly(false);if(!silent)snd.repulsorOff()}if(!silent&&S.mode=='play')toast(want?'Mode terbang aktif':'Mode terbang mati',want?'Spasi naik · C turun · Shift cepat':'',2.2);devConsole.updateBadges()}
+function setDevFly(on,silent=false){const was=Boolean(S.devFly),want=Boolean(on)&&isDeveloper()&&S.mode=='play';if(want&&S.rest)stand();if(want&&S.carry)lepasGendong(true,true);if(want&&(S.dt||S.cine)){S.busy=false;luar()}S.devFly=want;if(me)me.setIron(want);if(!want&&me&&W){vy=0;air=me.pos.y>ground(me.pos.x,me.pos.z)+.25;S.inv=S.t+3;const nr=W.near(me.pos.x,me.pos.z,S.hint);S.hint=nr.i;aturSisiObby(S.hint)}else if(want){vy=0;air=true;S.onObby=-1;S.obbyPl=null;S.slide=S.slip=S.stum=0}if(want&&!was){snd.start();if(!silent)snd.repulsorOn()}else if(!want&&was){snd.fly(false);if(!silent)snd.repulsorOff()}if(!silent&&S.mode=='play')toast(want?'Mode terbang Iron Man aktif':'Mode terbang mati',want?'Spasi naik · C turun · Shift cepat':'',2.2);devConsole.updateBadges()}
 function devTeleport(x,y,z,label,yaw){if(!isDeveloper()||S.mode!='play'||!W||!me)return;if(S.carry)lepasGendong(true,true);batal();if(S.dt||S.cine){S.busy=false;luar()}if(S.rest)stand();const tx=clamp(x,-1450,1450),tz=clamp(z,-1450,1450),gy=ground(tx,tz),ty=y==null?gy+.08:Math.max(gy+.05,y);me.pos.set(tx,ty,tz);if(yaw!=null)me.yaw=cam.yaw=yaw;const nr=W.near(tx,tz);S.hint=nr.i;aturSisiObby(S.hint);S.safe={i:clamp(S.hint,2,W.trail.length-3),d:1};S.onObby=-1;S.obbyPl=null;for(const sg of props.obbySegs||[])sg.pijakan=null;vy=0;air=S.devFly||ty>gy+.25;me.spd=0;S.down=null;S.slide=S.slip=S.stum=0;S.inv=S.t+3;S.g.skip=true;cam.init=true;veg.last.x=1e9;save();toast('Teleport: '+label,`${fmt(W.mdpl(me.pos.y))} mdpl`,2.6,'place')}
 const devConsole=new DevConsole({
  inPlay:()=>S.mode=='play',
@@ -108,7 +108,7 @@ function buatRepulsorFX(){
 }
 function updateRepulsorFX(dt){
  if(!repFx||!me)return;
- const R=repFx,on=S.mode=='play'&&!S.paused&&(me.fly||0)>.05;
+ const R=repFx,ir=me.iron||0,inTr=S.mode=='play'&&!S.paused&&ir>.03&&ir<.97,on=S.mode=='play'&&!S.paused&&(me.fly||0)>.05;
  let alive=false;
  for(let i=0;i<R.N;i++){
   if(R.age[i]>=1)continue;
@@ -118,6 +118,25 @@ function updateRepulsorFX(dt){
   const k=i*3,drag=Math.exp(-3.2*dt);
   R.vel[k]*=drag;R.vel[k+1]*=drag;R.vel[k+2]*=drag;
   R.pos[k]+=R.vel[k]*dt;R.pos[k+1]+=R.vel[k+1]*dt;R.pos[k+2]+=R.vel[k+2]*dt;
+ }
+ if(inTr){
+  // percikan energi nanotech saat armor Iron Man sedang merakit/melepas
+  R.trAcc=(R.trAcc||0)+dt*95;
+  const ringY=me.pos.y+lerp(.12,1.72,ir);
+  while(R.trAcc>=1){
+   R.trAcc-=1;
+   const i=R.cur++%R.N,k=i*3,ang=Math.random()*Math.PI*2,rad=.28+Math.random()*.22;
+   R.pos[k]=me.pos.x+Math.cos(ang)*rad;
+   R.pos[k+1]=ringY+(Math.random()-.5)*.18;
+   R.pos[k+2]=me.pos.z+Math.sin(ang)*rad;
+   R.vel[k]=Math.cos(ang)*(1.1+Math.random()*1.4);
+   R.vel[k+1]=(me.ironOn?1.1:-.9)+Math.random()*.8;
+   R.vel[k+2]=Math.sin(ang)*(1.1+Math.random()*1.4);
+   R.life[i]=.18+Math.random()*.22;
+   R.age[i]=0;
+   R.sz[i]=.11+Math.random()*.09;
+   alive=true;
+  }
  }
  if(on){
   const nn=me.jetNozzles(R.nz),fm=me.flyMove||0,fb=me.flyBoost||0;
@@ -583,6 +602,7 @@ function play(dt){S.tapakanObby=null;if(S.down)return downStep(dt);if(S.cine)ret
   return;
  }
  if(S.devFly&&!isDeveloper())setDevFly(false,true);
+ if(me.ironOn)me.setIron(false);
  me.fly=damp(me.fly||0,0,10,dt);me.flyMove=damp(me.flyMove||0,0,10,dt);me.flyVert=damp(me.flyVert||0,0,10,dt);me.flyBoost=damp(me.flyBoost||0,0,10,dt);
  let ix=(k('KeyD')||k('ArrowRight')?1:0)-(k('KeyA')||k('ArrowLeft')?1:0)+joy.x,iz=(k('KeyW')||k('ArrowUp')?1:0)-(k('KeyS')||k('ArrowDown')?1:0)-joy.y;const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}const moving=il>.12&&!S.busy;if(moving&&S.rest)stand();const lowT=S.near=props.lows.find(l=>Math.hypot(l.x-p.x,l.z-p.z)<4.2),under=lowT&&Math.abs((p.x-lowT.x)*lowT.cx+(p.z-lowT.z)*lowT.cz)<lowT.L&&Math.abs(-(p.x-lowT.x)*lowT.cz+(p.z-lowT.z)*lowT.cx)<.8&&me.duck>.4;
  const brace=k('KeyC')&&!air;const nr=W.near(p.x,p.z,S.hint);S.hint=nr.i;const tp=W.trail[nr.i],n=W.normal(p.x,p.z,_n);const f=[Math.sin(me.yaw),Math.cos(me.yaw)];const slope=-(n[0]*f[0]+n[2]*f[1])/n[1];const sand=W.m(p.x,p.z,2),al=clamp((p.y-W.y0)/(W.y1-W.y0)),w=weight();const dark=U.uNight.value>.6&&!g.lamp;
@@ -725,7 +745,7 @@ function frame(dt){S.t+=dt;U.uTime.value=S.t;weather(dt);if(S.mode=='play'&&!S.p
  me.update(dt,tapakHiker);updateRepulsorFX(dt);npcs(dt);if(warga&&!S.paused){warga.perbarui(dt,gfx.cam,ground,S.mode=='play'?me:null,{jam:S.time%24,hujan:S.mode=='play'?S.wx?.r||0:0,main:S.mode=='play'&&!S.dt&&!sibuk(),t:S.t});keramaian()}if(wPuncak&&!S.paused){wPuncak.perbarui(dt,gfx.cam,ground,S.mode=='play'?me:null,{jam:S.time%24,hujan:S.mode=='play'?S.wx?.r||0:0,main:S.mode=='play'&&!S.dt&&!sibuk(),t:S.t});suasanaPuncak(dt)}if(wKemah&&!S.paused){suasanaKemah();wKemah.perbarui(dt,gfx.cam,ground,S.mode=='play'?me:null,{jam:S.time%24,hujan:S.mode=='play'?S.wx?.r||0:0,main:S.mode=='play'&&!S.dt&&!sibuk(),t:S.t})}if(S.mode=='play'){if(room.on)S.time=room.time();room.frame(dt)}U.uPlayer.value.copy(me.pos);applySun(!skyF);camera(dt);if(lem?.L.length&&!S.paused)lem.update(dt,_w3.set(U.uWind.value.x*(.6+U.uWind.value.z*2.5),0,U.uWind.value.y*(.6+U.uWind.value.z*2.5)),jatuhSampah);for(const q of props.mata)q.update(dt,cam.pos,S.wx?.r||0);tendaFrame(dt);
  const g=S.g,play_=S.mode=='play',on=play_&&g?.lamp&&!S.dt&&!(S.cine&&S.cine.t>2);const hp=me.headPos(_v);const lk=S.photo?me.yaw:cam.yaw;S.spot.position.set(hp.x+Math.sin(me.yaw)*.14,hp.y+.13,hp.z+Math.cos(me.yaw)*.14);S.spot.target.position.set(hp.x+Math.sin(lk)*8,hp.y-1.6-Math.sin(cam.pitch)*4,hp.z+Math.cos(lk)*8);S.spot.intensity=on?(bag.lampu?26:7):0;me.lamp.material.emissiveIntensity=on&&bag.lampu?9:0;gfx.pu.uLamp.value.set(S.spot.position.x,S.spot.position.y,S.spot.position.z,on?1:0);
  S.tl.color.setHex(0xffb060);let tn=null,td=60;for(const t of props.tents){const d=t.position.distanceTo(cam.pos);if(d<td){td=d;tn=t}}if(tn){S.tl.position.copy(tn.position);S.tl.position.y+=.6}S.tl.intensity=tn?.9*U.uNight.value:0;let ad=60;const ac=play_?me.pos:cam.pos;if(props.kemah&&U.uNight.value>.12)for(const q of props.kemah.lentera){const e=Math.hypot(q[0]-ac.x,q[2]-ac.z)+.8;if(e<ad&&e<45){ad=e;S.tl.position.set(q[0],q[1]-.12,q[2]);S.tl.intensity=2.6*U.uNight.value}}for(const f of props.fires){const k=f.m.uniforms.k.value,e=Math.hypot(f.x-ac.x,f.z-ac.z);if(k>.05&&e<ad){ad=e;S.tl.position.set(f.x,f.y+.55,f.z);S.tl.intensity=k*(3.2+.7*Math.sin(S.t*11)*Math.sin(S.t*7.3))*Math.max(.25,U.uNight.value)}}{const r=props.roofs.length&&S.roof;if(r&&U.uNight.value>.1&&!props.fires.some(f=>Math.hypot(f.x-r.x,f.z-r.z)<6)){S.tl.position.set(r.x,r.y-.45,r.z);S.tl.intensity=r.tenda?0:5*U.uNight.value}}if(S.tn?.l&&play_&&Math.hypot(S.tn.x-cam.pos.x,S.tn.z-cam.pos.z)<40){S.tl.position.set(...DARI(S.tn,-.12,1.12,.02));S.tl.color.setHex(0xffc98a);S.tl.intensity=5+.12*Math.sin(S.t*9)}else if(S.tn&&play_&&(S.dt||S.cine?.t>2.4)){/* cahaya siang yang memantul di dalam kain */S.tl.color.setHex(0xffd9b8);S.tl.position.set(...DARI(S.tn,.2,1.2,.3));S.tl.intensity=2.6*Math.max(0,1-U.uNight.value)}
- if(play_&&(me.fly||0)>.04){S.tl.color.setHex(0x3ad8ff);S.tl.position.set(me.pos.x,me.pos.y+.55,me.pos.z);S.tl.intensity=me.fly*(3.2+(me.flyMove||0)*1.6+(me.flyBoost||0)*2.8)*(.9+.1*Math.sin(S.t*52))}
+ if(play_&&((me.fly||0)>.04||(me.iron||0)>.04)){const flK=Math.max(me.fly||0,Math.sin((me.iron||0)*Math.PI)*1.25);S.tl.color.setHex(0x3ad8ff);S.tl.position.set(me.pos.x,me.pos.y+.85,me.pos.z);S.tl.intensity=flK*(3.2+(me.flyMove||0)*1.6+(me.flyBoost||0)*2.8)*(.9+.1*Math.sin(S.t*52))}
  props.birds.material.uniforms.c.value.lerp(me.pos,.002);props.birds.visible=!satwa.k.dara&&U.uNight.value<.4;if(!S.paused)satwa.update(dt,{pos:me.pos,spd:S.mode=='play'?me.spd:0,yaw:S.mode=='play'?cam.yaw:me.yaw+Math.PI,cam:gfx.cam,i:S.hint||0,night:U.uNight.value,rain:S.wx?.r||0,wet:U.uWet.value,snd:S.mode=='play'?snd:null,nat});if(skyF++==0){props.birds.material.uniforms.c.value.copy(me.pos);gfx.skyStep(12,true);gfx.skyMix.value=1}else if(!(skyF&1))gfx.skyStep(Qx.sky>>6);if(gfx.newSky){gfx.newSky=false;gfx.skyMix.value=skyF<3?1:0}gfx.skyMix.value=Math.min(1,gfx.skyMix.value+dt*2.2);
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=!S.byg2||!(skyF&1)||S.mode!='play';gfx.updateEnv();gfx.cam.updateMatrixWorld();ter.update(gfx.cam);veg.update(gfx.cam,veg.last.x>1e8);const lowc=play_&&g?1-smooth(0,28,g.hp):0;gfx.pu.uDead.value=lowc;gfx.lens(cam.pos.distanceTo(hp),S.photo);if(!(skyF%20))for(const o of props.group.children){if(o.userData.npc)continue;const p=o.position,c=o.userData.c;if(c)o.userData.far=Math.hypot(c[0]-cam.pos.x,c[1]-cam.pos.z)-c[2]>Qx.shDist*.75;else if(!o.isInstancedMesh&&(p.x||p.z))o.userData.far=Math.hypot(p.x-cam.pos.x,p.z-cam.pos.z)>(Qx.level=='low'?110:180)}gfx.reflect(water,sun,veg,ter,props.group);gfx.render(sun);autoExp(dt);if(play_){hud(dt);room.ownDeveloperLabel(gfx.cam)}
  snd.fly(play_&&!S.paused&&S.devFly&&isDeveloper()&&(me.fly||0)>.04,me.flyMove||0,me.flyBoost||0,me.flyVert||0);
