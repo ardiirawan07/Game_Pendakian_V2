@@ -5,6 +5,7 @@ import {patch} from './gfx.js';
 import {rng,noise,clamp,lerp} from './util.js';
 import {Kit,pole,MATS} from './build.js';
 import {batang,lilit,tali} from './jembatan.js';
+import {SIZE,N,CELL} from './world.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 let OM=null;
@@ -165,6 +166,93 @@ function buatCheckpoint({om,A,M_,r,board,post,x,y,z,yaw,baseH,cpNum,label,sub,is
  return{grp,ringGrp,ring1,ring2,aura,rad};
 }
 
+// ukir jurang curam & dalam di bawah lintasan obby agar pemain WAJIB melompat melewati obby (tidak bisa jalan di bawah atau memutar)
+function ukirJurang(W,pts,sd){
+ const half=SIZE/2,H=W.H,nrm=W.nrm,mask=W.mask,TD=W.TD;
+ // hitung panjang kumulatif polyline dari CP Awal (0) ke CP Akhir (1)
+ const cum=[0];
+ for(let k=1;k<pts.length;k++)cum.push(cum[k-1]+Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z));
+ const totalL=cum.at(-1)||1;
+ let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
+ for(const p of pts){if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z}
+ const pad=20;
+ const i0=clamp(((minX-pad+half)/CELL)|0,2,N-3),i1=clamp(((maxX+pad+half)/CELL)|0,2,N-3);
+ const j0=clamp(((minZ-pad+half)/CELL)|0,2,N-3),j1=clamp(((maxZ+pad+half)/CELL)|0,2,N-3);
+ const sm=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
+
+ for(let j=j0;j<=j1;j++){
+  const z=(j+.5)*CELL-half;
+  for(let i=i0;i<=i1;i++){
+   const x=(i+.5)*CELL-half;
+   // cari proyeksi terdekat ke segmen lintasan
+   let bd=1e9,bestS=0,rimY=0;
+   for(let k=0;k<pts.length-1;k++){
+    const a=pts[k],b=pts[k+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
+    const u=clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0,1);
+    const px=a.x+dx*u,pz=a.z+dz*u,d=Math.hypot(x-px,z-pz);
+    if(d<bd){bd=d;bestS=lerp(cum[k],cum[k+1],u)/totalL;rimY=lerp(a.bh,b.bh,u)}
+   }
+   if(bd>18.5)continue;
+   // tepi CP Awal (s<0.07) dan CP Akhir (s>0.93) tetap tanah kokoh; bagian tengah diukir jadi jurang dalam & lebar (lebih lebar dari batas jalur 13m)
+   const along=sm(.055,.14,bestS)*sm(.945,.86,bestS);
+   if(along<=0)continue;
+   const across=1-sm(13.2,18.2,bd);
+   const f=along*across;
+   if(f<=.001)continue;
+   const q=j*N+i;
+   const depth=8.2+noise(x*.14+sd,z*.14)*1.35;
+   const floorY=Math.min(H[q],rimY)-depth;
+   H[q]=lerp(H[q],floorY,f);
+   if(f>.12){
+    TD[q]=Math.max(TD[q],lerp(TD[q],12,f));
+    mask[q*4+1]=Math.round(mask[q*4+1]*(1-clamp(f*1.4,0,1)));
+   }
+  }
+ }
+ // perbarui normal & bayangan celah (AO) agar dinding jurang tampak seperti tebing batu curam
+ for(let j=Math.max(2,j0-1);j<=Math.min(N-3,j1+1);j++){
+  for(let i=Math.max(2,i0-1);i<=Math.min(N-3,i1+1);i++){
+   const q=j*N+i;
+   const gx=(H[q+1]-H[q-1])/(2*CELL),gz=(H[q+N]-H[q-N])/(2*CELL),l=1/Math.hypot(gx,1,gz);
+   nrm[q*4]=(-gx*l*.5+.5)*255;nrm[q*4+1]=l*255;nrm[q*4+2]=(-gz*l*.5+.5)*255;
+   if(l<.82)nrm[q*4+3]=Math.min(nrm[q*4+3],Math.round(lerp(95,220,l)*1));
+  }
+ }
+ // perbarui tinggi dasar (bh) tiap waypoint setelah jurang diukir agar tiang/tunggul menancap sampai dasar jurang!
+ for(let k=1;k<pts.length-1;k++)pts[k].bh=W.h(pts[k].x,pts[k].z);
+ return{pts:pts.map(p=>({x:p.x,z:p.z,rimY:p.origBh})),cum,totalL};
+}
+
+// pasang pagar penghalang & tumpukan batu di sisi kiri-kanan tepi jurang agar pemain tidak bisa memutar di samping gerbang
+function pagarTepiJurang({G,O,A,om,r,p,sd}){
+ const grp=new T.Group(),kt=new Kit();
+ const cY=Math.cos(p.yaw),sY=Math.sin(p.yaw);
+ for(const side of[-1,1]){
+  const x0=side*1.55,x1=side*13.8;
+  const nSeg=5;
+  for(let j=0;j<nSeg;j++){
+   const lx0=lerp(x0,x1,j/nSeg),lx1=lerp(x0,x1,(j+1)/nSeg),lm=(lx0+lx1)/2;
+   const wx0=p.x+lx0*cY,wz0=p.z-lx0*sY,h0=W_hSafe(A,p,wx0,wz0);
+   const wx1=p.x+lx1*cY,wz1=p.z-lx1*sY,h1=W_hSafe(A,p,wx1,wz1);
+   const y0=h0-p.origBh,y1=h1-p.origBh;
+   batang(kt,om.kulit,V(lx0,y0-.45,0),V(lx0,y0+1.15,0),.072,.058,sd+side*17+j*7,{sg:7});
+   batang(kt,om.papan,V(lx0,y0+.88,0),V(lx1,y1+.88,0),.044,.040,sd+side*23+j*5,{sg:6});
+   batang(kt,om.gelap,V(lx0,y0+.44,0),V(lx1,y1+.44,0),.040,.038,sd+side*31+j*5,{sg:6});
+   if(j==nSeg-1)batang(kt,om.kulit,V(lx1,y1-.45,0),V(lx1,y1+1.15,0),.072,.058,sd+side*41,{sg:7});
+   // pita peringatan merah di tiap tiang pagar tepi jurang
+   if(j%2==0&&om.kain)kt.add(om.kain,new T.PlaneGeometry(.055,.26,1,4),lx0,y0+.98,.05,0,sd+j,.15,0xd93822);
+  }
+  // dinding tumbukan fisik di samping gerbang sehingga pemain diarahkan masuk gerbang checkpoint
+  const mx=p.x+side*7.7*cY,mz=p.z-side*7.7*sY;
+  O.walls.push({x:mx,z:mz,c:cY,s:sY,hw:6.15,hd:.35,y0:p.origBh-3,h:6,low:true});
+ }
+ grp.add(kt.out().obj);
+ grp.position.set(p.x,p.origBh,p.z);grp.rotation.y=p.yaw;
+ G.add(grp);
+}
+let _curW=null;
+const W_hSafe=(A,p,x,z)=>_curW?_curW.h(x,z):p.origBh;
+
 // hitung jarak datar dan arah antar 2 titik
 const segInfo=(x0,z0,x1,z1)=>{
  const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz)||1;
@@ -172,6 +260,7 @@ const segInfo=(x0,z0,x1,z1)=>{
 };
 
 export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
+ _curW=W;
  const M=W.M,tr=W.trail,r=rng(M.seed+717),om=obbyMats(M_,A);
  const mesh=(g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o};
  O.obbyCps=[];
@@ -257,8 +346,14 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     if(y<bh+.95)y=bh+.98;
    }
    curH=y;
-   pts.push({ti,x,z,y,bh,yaw,nx:tnx,nz:tnz,dx:td[0],dz:td[1]});
+   pts.push({ti,x,z,y,bh,origBh:bh,yaw,nx:tnx,nz:tnz,dx:td[0],dz:td[1]});
   }
+
+  // ukir jurang dalam di bawah lintasan obby (sebelum membuat tiang/tunggul agar menancap ke dasar jurang!)
+  const jurang=ukirJurang(W,pts,si*79+M.seed);
+  // pasang pagar pengaman & penghalang fisik di kiri-kanan tepi jurang awal dan akhir
+  pagarTepiJurang({G,O,A,om,r,p:pts[0],sd:si*83+1});
+  pagarTepiJurang({G,O,A,om,r,p:pts.at(-1),sd:si*83+9});
 
   // 1) CHECKPOINT AWAL (Altar Cincin Cahaya Mount Pixi)
   const pStart=pts[0];
@@ -507,6 +602,6 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    addPl({seg:segId,idx:totalSteps,shape:'box',ramp:true,x:info.mx,z:info.mz,y:(ry0+ry1)/2,y0:ry0,y1:ry1,baseX:info.mx,baseZ:info.mz,baseY:(ry0+ry1)/2,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.14,hd:hd+.14,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:rg,isEnd:false});
   }
 
-  O.obbySegs.push({id:segId,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,plats,cpStart:cpStartObj,cpEnd:cpEndObj,done:false,warnT:0});
+  O.obbySegs.push({id:segId,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,plats,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,done:false,warnT:0});
  }
 }
