@@ -414,15 +414,16 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
   for(let sub=0;sub<2;sub++){
    const ord=si*2+sub;
    const jalurAngin=M.id==='prau'&&ord===3;
+   const liftLereng=M.id==='prau'&&ord===4;
    const th=jalurAngin?{id:'angin',label:'Titian Bendera Angin',tip:'Ikuti lift kayu dan rakit geser',st:3}:segThemes[sub];
    // panjang lintasan megah & mengalir dengan jarak lompat yang nyaman TANPA sprint
    const isLong=th.id=='batang'||th.id=='jembatan';
    const compact=availSpan<75;
    const jembatanPrau=M.id==='prau'&&ord===1&&th.id==='jembatan';
    const tunggulPrau=M.id==='prau'&&ord===2&&th.id==='tunggul';
-   const langkahRata=jembatanPrau||tunggulPrau||jalurAngin;
-   const nPieces=langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
-   const stepTi=jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
+   const langkahRata=jembatanPrau||tunggulPrau||jalurAngin||liftLereng;
+   const nPieces=liftLereng?14:langkahRata?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
+   const stepTi=liftLereng?1.25:jembatanPrau?2.15:(isLong||tunggulPrau||jalurAngin)?1.90:1.30;
    const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
    const span=Math.ceil(totalSteps*stepTi)+2;
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
@@ -430,8 +431,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
    // bagi ruas menjadi 3 jeda seimbang: Pos A -> Obby 1 (~22%), Obby 1 -> Obby 2 (jauh & lega), Obby 2 -> Pos B (~22%)
    const prefLo=sub==0?lo:clamp(Math.round(lerp(lo,hi,.64)),lo,hi);
-   const prefHi=sub==0?clamp(Math.round(lerp(lo,hi,.36)),lo,hi):hi;
-   const mid=clamp(Math.round(lerp(lo,hi,sub==0?.22:.78)),lo,hi);
+   const prefHi=sub==0?clamp(Math.round(lerp(lo,hi,liftLereng?.39:.36)),lo,hi):hi;
+   // CP 9-10 mengikuti tanjakan hingga punggung bukit sebelum Pos 3.
+   const mid=clamp(Math.round(lerp(lo,hi,liftLereng?.37:sub==0?.22:.78)),lo,hi);
    const minGapTi=Math.max(24,Math.floor((availSpan-span*2)*.34));
    const searchDirs=sub==0?[-1,1]:[1,-1];
    let best=-1;
@@ -489,7 +491,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     const f=k/totalSteps;
     // mulai di altar tinggi (+0.95m), lalu naik dramatis sampai +2.0m..+3.0m di atas lereng gunung
     const arc=Math.sin(f*Math.PI);
-    const targetLift=.95+arc*lerp(1.35,2.05,diff);
+    const targetLift=liftLereng?.95+.38*(1-f)+.24*arc:.95+arc*lerp(1.35,2.05,diff);
     let lat=0;
     if(k>0&&k<totalSteps){
      if(th.id=='tunggul'||th.id=='kombo'||th.id=='puncak')lat=(k%2?1:-1)*lerp(.26,.38,diff);
@@ -676,8 +678,13 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
     }else if(kind=='dahan'){
      // DEK KAYU GANTUNG NAIK-TURUN DI ANTARA TIANG BAMBU/KAYU TINGGI
-     const rad=lerp(.88,.76,diff),ampY=lerp(.24,.38,diff),spd=lerp(1.2,1.75,diff);
+     const rad=liftLereng?1.02:lerp(.88,.76,diff);
+     const ampY=liftLereng?.42:lerp(.24,.38,diff),spd=liftLereng?1.02:lerp(1.2,1.75,diff);
      const grp=new T.Group(),kt=new Kit();
+     if(liftLereng){
+      const deck=new T.Mesh(new T.CylinderGeometry(rad,rad,.085,16),om.gelap);
+      deck.position.y=-.099;deck.castShadow=deck.receiveShadow=true;grp.add(deck);
+     }
      const nP=4,wD=rad*1.75,pd=wD/nP;
      for(let j=0;j<nP;j++){
       const oz=-wD/2+pd*(j+.5),rowW=Math.sqrt(Math.max(.2,rad*rad-oz*oz))*1.92;
@@ -687,19 +694,32 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
       batang(kt,om.kulit,V(sx,-.09,-rad*.72),V(sx,-.09,rad*.72),.048,.042,sd+sx*5,{sg:8});
       lilit(kt,V(sx,-.05,0),V(0,1,0),.068,3,sd+sx);
      }
-     grp.add(kt.out().obj);grp.position.set(pt.x,pt.y,pt.z);grp.rotation.y=pt.yaw;
+     grp.position.set(pt.x,pt.y,pt.z);grp.rotation.y=pt.yaw;
      G.add(grp);
      // gerbang tiang pemandu tinggi menancap kuat di tanah
      const gd=new T.Group(),gk=new Kit(),gx=rad+.20,cY=Math.cos(pt.yaw),sY=Math.sin(pt.yaw);
+     const beamY=ampY+2.25,deckTieY=-.085;
+     const ropeKit=new Kit();
+     for(const x of[-rad*.78,rad*.78]){
+      batang(kt,om.kulit,V(x,-.105,-rad*.48),V(x,-.105,rad*.48),.045,.045,sd+x,{sg:7});
+      lilit(kt,V(x,deckTieY,0),V(0,0,1),.054,3,sd+x);
+      lilit(gk,V(x,beamY,0),V(1,0,0),.059,4,sd+x);
+      tali(ropeKit,[V(x,0,0),V(x,1,0)],.028,6);
+     }
+     grp.add(kt.out().obj);
+     const rope=ropeKit.out().obj;
+     rope.position.y=deckTieY;
+     rope.scale.y=beamY-deckTieY;
+     gd.add(rope);
      for(const e of[-1,1]){
       const rx=pt.x+e*gx*cY,rz=pt.z-e*gx*sY,rh=W.h(rx,rz)-pt.y;
-      batang(gk,om.kulit,V(e*gx,Math.min(rh-.45,-1.0),0),V(e*gx,Math.max(ampY+1.1,rh+.65),0),.072,.056,sd+e*9,{sg:8});
-      lilit(gk,V(e*gx,ampY+.95,0),V(0,1,0),.075,3,sd+e);
+      batang(gk,om.kulit,V(e*gx,Math.min(rh-.45,-1.0),0),V(e*gx,Math.max(beamY+.12,rh+.65),0),.072,.056,sd+e*9,{sg:8});
+      lilit(gk,V(e*gx,beamY,0),V(0,1,0),.075,3,sd+e);
      }
-     batang(gk,om.bambu,V(-gx-.12,ampY+1.0,0),V(gx+.12,ampY+1.0,0),.042,.038,sd+17,{sg:7});
+     batang(gk,om.bambu,V(-gx-.12,beamY,0),V(gx+.12,beamY,0),.042,.038,sd+17,{sg:7});
      gd.add(gk.out().obj);gd.position.set(pt.x,pt.y,pt.z);gd.rotation.y=pt.yaw;
      G.add(gd);
-     addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:cY,s:sY,nx:pt.nx,nz:pt.nz,r:rad+.18,hw:rad,hd:rad,amp:ampY,ampX:0,spd,ph:k*1.4+ord*.8,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
+     addPl({seg:segId,idx:k,shape:'cyl',x:pt.x,z:pt.z,y:pt.y,y0:pt.y,y1:pt.y,baseX:pt.x,baseZ:pt.z,baseY:pt.y,c:cY,s:sY,nx:pt.nx,nz:pt.nz,r:liftLereng?rad*.94:rad+.18,hw:rad,hd:rad,amp:ampY,ampX:0,spd,ph:liftLereng?k*.56:k*1.4+ord*.8,rope,beamY,deckTieY,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
     }else{
      // RAKIT TALI GESER & PAPAN LAPUK TINGGI (kombinasi menantang, nyaman tanpa sprint)

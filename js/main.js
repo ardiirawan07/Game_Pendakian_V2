@@ -118,7 +118,9 @@ function aktifkanCp(sg,cp){
 // Sisi jurang berubah hanya setelah pemain menyentuh pijakan berurutan dan altar di seberang.
 function aturSisiObby(i,sisi=[]){
  for(const sg of props.obbySegs){
-  sg.diAkhir=sisi?.[sg.id]??(i>sg.ti1+1);
+  // Posisi simpanan lama bisa berada di luar lintasan CP 9-10 Prau yang digeser.
+  const sisiPerluDisesuaikan=mt.id==='prau'&&sg.cpStart.num===9&&(i<sg.ti0-1||i>sg.ti1+1);
+  sg.diAkhir=sisiPerluDisesuaikan?i>sg.ti1+1:sisi?.[sg.id]??(i>sg.ti1+1);
   sg.pijakan=null;
  }
 }
@@ -448,7 +450,14 @@ function play(dt){S.tapakanObby=null;if(S.down)return downStep(dt);if(S.cine)ret
  if(props.obbyCps?.length){for(const cp of props.obbyCps){cp.ring1.rotation.z+=dt*1.45;cp.ring2.rotation.z-=dt*2.15;cp.ringGrp.position.y=.14+Math.sin(S.t*2.8+cp.num)*.045}}
  if(props.obby?.length){for(const o of props.obby){
   const prevX=o.x,prevZ=o.z;
-  if(o.amp){o.y=o.baseY+Math.sin(S.t*o.spd+o.ph)*o.amp}
+  if(o.amp){
+   const off=Math.sin(S.t*o.spd+o.ph)*o.amp;
+   o.y=o.baseY+off;
+   if(o.rope){
+    o.rope.position.y=o.deckTieY+off;
+    o.rope.scale.y=o.beamY-o.rope.position.y;
+   }
+  }
   if(o.ampX){const off=Math.sin(S.t*o.spd+o.ph)*o.ampX;o.x=o.baseX+o.nx*off;o.z=o.baseZ+o.nz*off;if(S.obbyPl==o&&!air&&!S.rest&&S.carry?.mode!='rider'){p.x+=o.x-prevX;p.z+=o.z-prevZ}}
   if(o.fragile){
    if(o.fState==1){o.fT+=dt;const fr=o.fT/o.holdDur,sh=.032*fr;o.mesh.position.set(o.x+Math.sin(S.t*52)*sh,o.y-fr*.09,o.z+Math.cos(S.t*58)*sh);o.mesh.rotation.z=Math.sin(S.t*38)*fr*.10;o.mesh.rotation.x=fr*.12;if(Math.random()<dt*9)nat.burst(2,o.x+(Math.random()-.5)*.6,o.y-.08,o.z+(Math.random()-.5)*.6,1,.4,.1,.2);if(o.fT>=o.holdDur){o.fState=2;o.fT=0;o.mesh.userData.gone=true;o.mesh.visible=false;o.mesh.rotation.x=o.mesh.rotation.z=0;if(S.obbyPl==o)S.obbyPl=null;snd.trunk();nat.burst(2,o.x,o.y-.05,o.z,10,1.3,.4,.3)}}
