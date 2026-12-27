@@ -308,6 +308,23 @@ const segInfo=(x0,z0,x1,z1)=>{
  return{mx:(x0+x1)/2,mz:(z0+z1)/2,len,yaw:Math.atan2(dx,dz),dx:dx/len,dz:dz/len};
 };
 
+// Lereng di samping titian pertama Prau tersambung ke jalur setelah jurang.
+function pagarLereng(W,G,om,pts,sd){
+ const p=pts[pts.length>>1],a=pts[0],b=pts.at(-1),d=segInfo(a.x,a.z,b.x,b.z);
+ const fence={x:p.x,z:p.z,y:p.y,c:d.dz,s:d.dx,openHW:2.2,wallHW:34};
+ const kt=new Kit();
+ const point=(u)=>V(p.x+u*fence.c,0,p.z-u*fence.s);
+ let prev=null;
+ for(let u=8;u<=32;u+=2){
+  const q=point(u);q.y=W.h(q.x,q.z);
+  batang(kt,om.kulit,q.clone().add(V(0,-.65,0)),q.clone().add(V(0,1.30,0)),.075,.065,sd+u,{sg:7});
+  if(prev)for(const h of[.49,1.05])batang(kt,om.papan,prev.clone().add(V(0,h,0)),q.clone().add(V(0,h,0)),.052,.043,sd+u+h,{sg:7});
+  prev=q;
+ }
+ G.add(kt.out().obj);
+ return fence;
+}
+
 export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
  _curW=W;
  const M=W.M,tr=W.trail,r=rng(M.seed+717),om=obbyMats(M_,A);
@@ -707,10 +724,11 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     addPl({seg:segId,idx:totalSteps,shape:'box',ramp:true,x:info.mx,z:info.mz,y:(ry0+ry1)/2,y0:ry0,y1:ry1,baseX:info.mx,baseZ:info.mz,baseY:(ry0+ry1)/2,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.14,hd:hd+.14,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:rg,isEnd:false});
    }
 
+   const sideFence=M.id==='prau'&&ord===0?pagarLereng(W,G,om,pts,M.seed):null;
    // data gerbang invisible wall (hanya menutup sisi luar kiri-kanan pagar gerbang; celah tengah terbuka lega ±2.05m)
    const gateStart={x:pStart.x,z:pStart.z,y:pStart.y,c:Math.cos(pStart.yaw),s:Math.sin(pStart.yaw),openHW:2.05,wallHW:12};
    const gateEnd={x:pEnd.x,z:pEnd.z,y:pEnd.y,c:Math.cos(pEnd.yaw),s:Math.sin(pEnd.yaw),openHW:2.05,wallHW:12};
-   O.obbySegs.push({id:segId,segPos:si,sub,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,steps:totalSteps-1,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,gateStart,gateEnd,done:false,warnT:0});
+   O.obbySegs.push({id:segId,segPos:si,sub,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,steps:totalSteps-1,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,gateStart,gateEnd,sideFence,done:false,warnT:0});
   }
  }
  // helper pengecekan area obby/jurang supaya undakan, patok, batang, sampah & NPC tidak melayang di jurang
