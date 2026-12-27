@@ -109,7 +109,7 @@ function aktifkanCp(sg,cp){
   snd.win();toast(`Checkpoint ${cp.num} — ${sg.label} selesai!`,`Bonus +${sg.pts} poin & +${sg.stam} tenaga`,3.8,'place');save();
  }
 }
-// invisible wall anti-skip obby: hanya menutup sisi luar pagar gerbang & tepi luar jurang agar tidak menghalangi lompatan/rintangan
+// invisible wall anti-skip obby: hanya menutup sisi luar pagar gerbang & tepi luar jurang; tidak pernah memotong lintasan/pijakan obby
 function dindingObby(p,trailI,ox,oz){
  if(!props?.obbySegs?.length)return;
  let blockedMsg='';
@@ -120,25 +120,11 @@ function dindingObby(p,trailI,ox,oz){
   if(cpS&&!cpS.active&&Math.hypot(p.x-cpS.x,p.z-cpS.z)<2.35&&p.y>=cpS.y-1.1)aktifkanCp(sg,cpS);
   if(cpE&&!sg.done&&(cpS?.active||S.onObby==sg.id)&&Math.hypot(p.x-cpE.x,p.z-cpE.z)<2.35&&p.y>=cpE.y-1.0)aktifkanCp(sg,cpE);
 
-  const onThisObby=(S.obbyPl&&S.obbyPl.seg==sg.id)||S.onObby==sg.id;
-
-  // 1) Invisible wall tinggi hanya di luar bukaan gerbang (sisi pagar kiri-kanan), tidak pernah menghalangi tengah/rintangan
-  for(const gt of[sg.gateStart,sg.gateEnd]){
-   if(!gt)continue;
-   const dx=p.x-gt.x,dz=p.z-gt.z,u=dx*gt.c-dz*gt.s,v=dx*gt.s+dz*gt.c;
-   const odx=ox-gt.x,odz=oz-gt.z,ov=odx*gt.s+odz*gt.c;
-   const openW=onThisObby?Math.max(gt.openHW,2.45):gt.openHW;
-   if(Math.abs(u)>=openW&&Math.abs(u)<=gt.wallHW&&(Math.abs(v)<.48||(ov*v<=0&&Math.abs(ov)<1.8))){
-    const side=ov<0?-1:1,nv=side*.52;
-    p.x=gt.x+u*gt.c+nv*gt.s;p.z=gt.z-u*gt.s+nv*gt.c;
-    blockedMsg='Lewati gerbang Checkpoint & pijakan obby';
-   }
-  }
-  // 2) Invisible wall koridor samping jurang (lega ±4.8m untuk semua rintangan/rakit geser; tidak menarik pemain dari luar ke jurang)
+  // hitung jarak pemain ke sumbu lintasan obby (jr.pts) lebih dulu
   const jr=sg.jurang;
+  let bd=1e9,obd=1e9,bs=0,px=p.x,pz=p.z;
   if(jr){
-   if(trailI<jr.ti0-6||trailI>jr.ti1+6){const tp=W.trail[trailI];if(tp&&Math.hypot(p.x-tp.x,p.z-tp.z)<6.5)continue}
-   const ps=jr.pts;let bd=1e9,obd=1e9,bs=0,px=p.x,pz=p.z;
+   const ps=jr.pts;
    for(let k=0;k<ps.length-1;k++){
     const a=ps[k],b=ps[k+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
     const u=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/l2,0,1);
@@ -148,6 +134,27 @@ function dindingObby(p,trailI,ox,oz){
     const od=Math.hypot(ox-(a.x+dx*ou),oz-(a.z+dz*ou));
     if(od<obd)obd=od;
    }
+  }
+  const onThisObby=(S.obbyPl&&S.obbyPl.seg==sg.id)||S.onObby==sg.id;
+  // jika pemain sedang berada di dalam koridor lintasan obby (termasuk saat jalur berbelok), gerbang samping tidak boleh memblokir
+  const inCourse=onThisObby||(bd<3.2&&bs>.02&&bs<.98);
+
+  // 1) Invisible wall tinggi hanya di luar bukaan gerbang (sisi pagar kiri-kanan) dan hanya bila di luar lintasan obby
+  if(!inCourse){
+   for(const gt of[sg.gateStart,sg.gateEnd]){
+    if(!gt)continue;
+    const dx=p.x-gt.x,dz=p.z-gt.z,u=dx*gt.c-dz*gt.s,v=dx*gt.s+dz*gt.c;
+    const odx=ox-gt.x,odz=oz-gt.z,ov=odx*gt.s+odz*gt.c;
+    if(Math.abs(u)>=gt.openHW&&Math.abs(u)<=gt.wallHW&&(Math.abs(v)<.48||(ov*v<=0&&Math.abs(ov)<1.8))){
+     const side=ov<0?-1:1,nv=side*.52;
+     p.x=gt.x+u*gt.c+nv*gt.s;p.z=gt.z-u*gt.s+nv*gt.c;
+     blockedMsg='Lewati gerbang Checkpoint & pijakan obby';
+    }
+   }
+  }
+  // 2) Invisible wall koridor samping jurang (lega ±4.8m untuk semua rintangan/rakit geser; tidak menarik pemain dari luar ke jurang)
+  if(jr){
+   if(trailI<jr.ti0-6||trailI>jr.ti1+6){const tp=W.trail[trailI];if(tp&&Math.hypot(p.x-tp.x,p.z-tp.z)<6.5)continue}
    const corrW=4.8;
    if(bs>.08&&bs<.92&&bd>corrW&&bd<16.5){
     if(obd<=corrW+.15){p.x=px+(p.x-px)/bd*corrW;p.z=pz+(p.z-pz)/bd*corrW}

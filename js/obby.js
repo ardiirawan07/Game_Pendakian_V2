@@ -255,17 +255,18 @@ function ukirJurang(W,O,pts,ti0,ti1,sd){
  return{pts:pts.map(p=>({x:p.x,z:p.z,rimY:p.origBh})),cum,totalL,ti0,ti1};
 }
 
-// pasang pagar penghalang di sisi kiri-kanan tepi jurang mengikuti kontur tanah (berhenti otomatis bila dekat jalur lain/ladang)
-function pagarTepiJurang({W,G,O,A,om,r,p,ti0,ti1,sd}){
+// pasang pagar penghalang di sisi kiri-kanan tepi jurang mengikuti kontur tanah (berhenti otomatis bila dekat jalur lain/ladang/lintasan obby)
+function pagarTepiJurang({W,G,O,A,om,r,p,pts,ti0,ti1,sd}){
  const grp=new T.Group(),kt=new Kit();
  const cY=Math.cos(p.yaw),sY=Math.sin(p.yaw);
  const step=2.1;
  for(const side of[-1,1]){
   const xs=[side*1.95];
-  for(let d=1.95+step;d<=12.6;d+=step){
+  for(let d=1.95+step;d<=11.5;d+=step){
    const wx=p.x+side*d*cY,wz=p.z-side*d*sY;
    if(O.ramai?.blok?.(wx,wz))break;
    if(distJalurLain(W.trail,wx,wz,ti0,ti1,9)<5.2)break;
+   if(pts&&pts.some((q,ki)=>ki>0&&ki<pts.length-1&&Math.hypot(q.x-wx,q.z-wz)<3.6))break;
    const dh=Math.abs(W.h(wx,wz)-p.origBh);
    if(dh>5.5)break;
    xs.push(side*d);
@@ -448,8 +449,8 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     }
    }
    // pasang pagar pengaman & penghalang fisik di kiri-kanan tepi jurang awal dan akhir
-   pagarTepiJurang({W,G,O,A,om,r,p:pts[0],ti0,ti1,sd:ord*83+1});
-   pagarTepiJurang({W,G,O,A,om,r,p:pts.at(-1),ti0,ti1,sd:ord*83+9});
+   pagarTepiJurang({W,G,O,A,om,r,p:pts[0],pts,ti0,ti1,sd:ord*83+1});
+   pagarTepiJurang({W,G,O,A,om,r,p:pts.at(-1),pts,ti0,ti1,sd:ord*83+9});
 
    // 1) CHECKPOINT AWAL (Altar Cincin Cahaya Mount Pixi)
    const pStart=pts[0];
@@ -697,8 +698,8 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    }
 
    // data gerbang invisible wall (hanya menutup sisi luar kiri-kanan pagar gerbang; celah tengah terbuka lega ±2.05m)
-   const gateStart={x:pStart.x,z:pStart.z,y:pStart.y,c:Math.cos(pStart.yaw),s:Math.sin(pStart.yaw),openHW:2.05,wallHW:16};
-   const gateEnd={x:pEnd.x,z:pEnd.z,y:pEnd.y,c:Math.cos(pEnd.yaw),s:Math.sin(pEnd.yaw),openHW:2.05,wallHW:16};
+   const gateStart={x:pStart.x,z:pStart.z,y:pStart.y,c:Math.cos(pStart.yaw),s:Math.sin(pStart.yaw),openHW:2.05,wallHW:12};
+   const gateEnd={x:pEnd.x,z:pEnd.z,y:pEnd.y,c:Math.cos(pEnd.yaw),s:Math.sin(pEnd.yaw),openHW:2.05,wallHW:12};
    O.obbySegs.push({id:segId,segPos:si,sub,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,gateStart,gateEnd,done:false,warnT:0});
   }
  }
