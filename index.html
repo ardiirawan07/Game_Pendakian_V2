@@ -84,11 +84,16 @@
    <select id="dev-cp-sel" aria-label="Pilih checkpoint"></select>
    <button id="dev-cp-go" class="dev-act" type="button">TP CP</button>
    <select id="dev-pl-sel" aria-label="Pilih player"></select>
-   <button id="dev-pl-go" class="dev-act" type="button">TP Player</button>
+   <div class="dev-pl-acts">
+    <button id="dev-pl-go" class="dev-act" type="button">TP</button>
+    <button id="dev-pl-carry" class="dev-act" type="button">Gendong</button>
+    <button id="dev-pl-tie" class="dev-act" type="button">Ikat</button>
+   </div>
   </div>
   <div id="dev-out" role="log" aria-live="polite"></div>
-  <form id="dev-form"><span>&gt;</span><input id="dev-in" type="text" placeholder="Ketik perintah (help, fly, tp cp 1, tp player, radar)…" autocomplete="off" spellcheck="false" aria-label="Perintah developer"></form>
+  <form id="dev-form"><span>&gt;</span><input id="dev-in" type="text" placeholder="Ketik perintah (help, fly, build, carry, ikat, tp)…" autocomplete="off" spellcheck="false" aria-label="Perintah developer"></form>
  </section>
+ <section id="dev-builder" class="gl" hidden role="region" aria-label="Obby Studio"></section>
  <div id="tn" class="gl" role="toolbar" aria-label="Di dalam tenda" hidden></div>
  <div id="bal" class="gl" hidden><span>Jaga keseimbangan</span><div><i></i></div><small><kbd>A</kbd><kbd>D</kbd></small></div>
  <button id="map" aria-label="Buka peta besar"><canvas id="mapc"></canvas></button>

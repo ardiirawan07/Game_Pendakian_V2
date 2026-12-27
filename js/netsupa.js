@@ -87,14 +87,16 @@ export class NetSupa{
   else if(d.k=='o'&&d.d?.[this.u])this.jawab(o,d.d[this.u]);
   else if(d.k=='a'&&Array.isArray(d.L)){for(const q of d.L.slice(0,60))if(q?.to==this.u){this.setelJam(o,d.el);const a=this.O.get(q.u);if(a?.pc&&a.tawar&&a.pc.signalingState=='have-local-offer'&&q.n==a.n)a.pc.setRemoteDescription({type:'answer',sdp:String(q.d)}).catch(()=>{})}}
   else if(d.k=='p'&&!this.langsung(o)&&typeof d.s=='string'){try{const b=dari64(d.s);if(b.length==SZ)this.posisi(o,d.t,new DataView(b.buffer),0,true)}catch{}}
-  else if(d.k=='coop'&&d.to==this.u&&['air','nasi','roti','tolong','gendong','lepas'].includes(d.kind)){const p=this.ps.get(o.id);this.h.coop?.(o.id,p?.name||'Teman',d.kind)}
+  else if(d.k=='coop'&&d.to==this.u&&['air','nasi','roti','tolong','gendong','dev_gendong','lepas','ikat','lepas_ikat'].includes(d.kind)){const p=this.ps.get(o.id);this.h.coop?.(o.id,p?.name||'Teman',d.kind)}
+  else if(d.k=='build'&&d.d&&typeof d.d=='object'){this.h.build?.(o.id,d.d)}
   else if(d.k=='keluar'&&o.id==this.hid){if(d.to==this.u){const L=(ambil('jp.larang')||[]).slice(-20);L.push(this.rid);simpan('jp.larang',L);this.close();simpan('jp.room',null);this.h.out?.('Kamu dikeluarkan dari room ini.')}else{this.tamat.add(d.to);const q=this.O.get(d.to);if(q){if(q.cid)this.larang.add(q.cid);this.buang(q)}}}}
  json(m){if(!this.on)return;
   if(m.t=='chat'){const n=Date.now(),s=bersih(m.s,160);this.chT=this.chT.filter(t=>n-t<8000);if(!s)return;if(this.chT.length>=6)return this.h.slow?.();this.chT.push(n);this.sal.siar({k:'chat',u:this.u,s});this.h.chat?.(this.id,s)}
   else if(m.t=='me'){const a=this.me,n=bersih(m.name,16),s=m.sex?1:0,c=angka(m.col|0,0,49,0);if(a.n!=n||a.s!=s||a.c!=c){Object.assign(a,{n,s,c});this.catat()}}
   else if(m.t=='tenda'){const d=this.tenda(m.d);if(JSON.stringify(d)!=JSON.stringify(this.me.d)){this.me.d=d;this.catat()}}
   else if(m.t=='api'){const d=this.api_(m.d);if(JSON.stringify(d)!=JSON.stringify(this.me.f)){this.me.f=d;this.catat()}}
-  else if(m.t=='coop'&&['air','nasi','roti','tolong','gendong','lepas'].includes(m.kind)){const o=[...this.O.values()].find(o=>o.id==m.to);if(o)this.sal?.siar({k:'coop',u:this.u,to:o.u,kind:m.kind})}
+  else if(m.t=='coop'&&['air','nasi','roti','tolong','gendong','dev_gendong','lepas','ikat','lepas_ikat'].includes(m.kind)){const o=[...this.O.values()].find(o=>o.id==m.to);if(o)this.sal?.siar({k:'coop',u:this.u,to:o.u,kind:m.kind})}
+  else if(m.t=='build'&&m.d&&typeof m.d=='object'){this.sal?.siar({k:'build',u:this.u,d:m.d})}
   else if(m.t=='zz'){this.me.z=m.on?this.R.v+1:0;this.catat(false,Math.random()*this.O.size*330);this.hitungTidur()}
   else if(m.t=='kick'&&this.host){const o=[...this.O.values()].find(o=>o.id==m.id);if(o){this.tamat.add(o.u);this.sal.siar({k:'keluar',u:this.u,to:o.u});if(o.cid)this.larang.add(o.cid);this.buang(o)}}}
  // semua yang bermain tidur: ketua melompatkan jam room sampai fajar

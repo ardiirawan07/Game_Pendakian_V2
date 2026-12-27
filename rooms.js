@@ -17,14 +17,15 @@ export function rooms(){const RM=new Map;let conns=0;
   if(m.create){const k=m.create;if(!MT.includes(k.m))return err('Gunung tidak dikenal');if(RM.size>=60)return err('Server sedang penuh. Coba lagi nanti.');let code;do code=Array.from({length:5},()=>AB[crypto.randomInt(AB.length)]).join('');while(RM.has(code));const time=[2.5,5.75,13].includes(k.time)?k.time:5.75;r={code,rid:crypto.randomBytes(6).toString('hex'),m:k.m,time,s0:0,zz:0,pub:!!k.pub,t0:Date.now(),cs:new Map,host:0,ban:new Set,n:0};RM.set(code,r)}
   else{r=RM.get(String(m.room||'').toUpperCase());if(!r)return err('Room tidak ditemukan. Periksa lagi kodenya.');if(r.cs.size>=MAX)return err(`Room sudah penuh (${MAX} orang).`);if(r.ban.has(c.ip+m.cid))return err('Kamu dikeluarkan dari room ini.')}
   let id=1;while(r.cs.has(id))id++;Object.assign(c,{id,room:r,badgePeer:crypto.randomBytes(12).toString('hex'),cid:String(m.cid||'').slice(0,40),name:clean(m.name,16)||'Pendaki '+id,sex:m.sex?1:0,col:Math.max(0,Math.min(49,m.col|0)),st:null,tenda:null,api:null,zz:false,hear:new Map});r.cs.set(id,c);r.empty=0;if(!r.host)r.host=id;
-  c.send(txt({t:'ok',id,badgePeer:c.badgePeer,code:r.code,rid:r.rid,m:r.m,time:r.time,s0:r.s0,el:el(r),host:r.host,max:MAX,ps:[...r.cs.values()].filter(q=>q!=c).map(pub)}));all(r,{t:'add',p:pub(c)},c)}
+  c.send(txt({t:'ok',id,badgePeer:c.badgePeer,code:r.code,rid:r.rid,m:r.m,time:r.time,s0:r.s0,el:el(r),host:r.host,max:MAX,ps:[...r.cs.values()].filter(q=>q!=c).map(pub),build:r.build||null}));all(r,{t:'add',p:pub(c)},c)}
  function text(c,s){let m;try{m=JSON.parse(s)}catch{return c.close()}if(!m||typeof m!='object')return;if(m.t=='join')return join(c,m);const r=c.room;if(!r)return;
   if(m.t=='chat'){const n=Date.now();c.ch=(c.ch||[]).filter(t=>n-t<8000);const s=clean(m.s,160);if(!s)return;if(c.ch.length>=6)return c.send(txt({t:'slow'}));c.ch.push(n);all(r,{t:'chat',id:c.id,s})}
   else if(m.t=='me'){c.name=clean(m.name,16)||c.name;c.sex=m.sex?1:0;c.col=Math.max(0,Math.min(49,m.col|0));all(r,{t:'add',p:pub(c)},c)}
   else if(m.t=='kick'&&r.host==c.id){const q=r.cs.get(m.id);if(q&&q!=c){r.ban.add(q.ip+q.cid);q.send(txt({t:'err',s:'Kamu dikeluarkan dari room ini.',out:1}));leave(q);q.close()}}
   else if(m.t=='tenda'){const d=m.d,ok=d&&[d.x,d.z,d.yaw].every(Number.isFinite)&&Math.abs(d.x)<2000&&Math.abs(d.z)<2000;c.tenda=ok?{x:d.x,z:d.z,yaw:d.yaw,l:d.l?1:0}:null;all(r,{t:'tenda',id:c.id,d:c.tenda},c)}
   else if(m.t=='api'){const d=m.d,ok=d&&[d.x,d.z].every(Number.isFinite)&&Math.abs(d.x)<2000&&Math.abs(d.z)<2000;c.api=ok?{x:d.x,z:d.z}:null;all(r,{t:'api',id:c.id,d:c.api},c)}
-  else if(m.t=='coop'&&['air','nasi','roti','tolong','gendong','lepas'].includes(m.kind)){const q=r.cs.get(m.to);if(q&&q!=c)q.send(txt({t:'coop',from:c.id,name:c.name,kind:m.kind}))}
+  else if(m.t=='coop'&&['air','nasi','roti','tolong','gendong','dev_gendong','lepas','ikat','lepas_ikat'].includes(m.kind)){const q=r.cs.get(m.to);if(q&&q!=c)q.send(txt({t:'coop',from:c.id,name:c.name,kind:m.kind}))}
+  else if(m.t=='build'&&m.d&&typeof m.d=='object'){r.build=m.d;all(r,{t:'build',from:c.id,d:m.d},c)}
   else if(m.t=='zz'){c.zz=!!m.on;tidur(r)}
   else if(m.t=='leave'){leave(c);c.close()}}
  function bin(c,b){const r=c.room;if(!r)return;
@@ -43,7 +44,7 @@ export function rooms(){const RM=new Map;let conns=0;
   const c={ip:s.remoteAddress,seen:new WeakMap,send(b,skip){if(done||s.destroyed)return;const w=s.writableLength;if(skip&&w>131072)return;if(w>1048576)return s.destroy();s.write(b)},close(){if(done)return;try{s.end(frame(8,Buffer.alloc(0)))}catch{}setTimeout(()=>s.destroy(),500)}};
   const ping=setInterval(()=>{if(Date.now()-alive>45000)return s.destroy();if(!c.room&&Date.now()-tt0>60000)return c.close();c.send(frame(9,Buffer.alloc(0)))},15000),tt0=Date.now();
   s.on('close',()=>{done=true;conns--;clearInterval(ping);leave(c)});
-  const read=()=>{while(buf.length>=2){const fin=buf[0]&128,op=buf[0]&15,mk=buf[1]&128;let n=buf[1]&127,p=2;if(!mk||!fin||buf[0]&112||n==127)return s.destroy();if(n==126){if(buf.length<4)return;n=buf.readUInt16BE(2);p=4}if(n>2048)return s.destroy();if(buf.length<p+4+n)return;const k=buf.subarray(p,p+4),d=Buffer.from(buf.subarray(p+4,p+4+n));for(let i=0;i<n;i++)d[i]^=k[i&3];buf=buf.subarray(p+4+n);alive=Date.now();
+  const read=()=>{while(buf.length>=2){const fin=buf[0]&128,op=buf[0]&15,mk=buf[1]&128;let n=buf[1]&127,p=2;if(!mk||!fin||buf[0]&112||n==127)return s.destroy();if(n==126){if(buf.length<4)return;n=buf.readUInt16BE(2);p=4}if(n>32768)return s.destroy();if(buf.length<p+4+n)return;const k=buf.subarray(p,p+4),d=Buffer.from(buf.subarray(p+4,p+4+n));for(let i=0;i<n;i++)d[i]^=k[i&3];buf=buf.subarray(p+4+n);alive=Date.now();
     tok=Math.min(150,tok+(alive-tt)*.08);tt=alive;if(--tok<0)return s.destroy();
     if(op==1)text(c,d.toString('utf8'));else if(op==2)bin(c,d);else if(op==8){c.close();return}else if(op==9)c.send(frame(10,d));else if(op!=10)return s.destroy()}};
   s.on('data',b=>{buf=buf.length?Buffer.concat([buf,b]):b;try{read()}catch(e){console.error(e);s.destroy()}});if(buf.length)read()}

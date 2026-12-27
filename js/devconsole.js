@@ -9,10 +9,10 @@ const fmtNum=n=>Math.round(n).toLocaleString('id-ID');
 
 const QUICK=[
  ['Terbang','fly'],
+ ['Obby Studio','build'],
  ['Radar','radar'],
  ['Basecamp','tp basecamp'],
  ['Puncak','tp puncak'],
- ['Pos','pos'],
  ['Checkpoint','cp'],
  ['Players','players'],
  ['Help','help']
@@ -43,6 +43,8 @@ export class DevConsole{
   this.cpGo=$('#dev-cp-go');
   this.plSel=$('#dev-pl-sel');
   this.plGo=$('#dev-pl-go');
+  this.plCarry=$('#dev-pl-carry');
+  this.plTie=$('#dev-pl-tie');
   const quick=$('#dev-quick');
   if(quick){
    quick.textContent='';
@@ -60,6 +62,16 @@ export class DevConsole{
   if(this.plGo)this.plGo.onclick=()=>{
    const v=this.plSel?.value;
    if(v)this.run(`tp player ${v}`);
+  };
+  if(this.plCarry)this.plCarry.onclick=()=>{
+   if(this.api.isCarrying?.())return this.run('lepas');
+   const v=this.plSel?.value;
+   if(v)this.run(`carry ${v}`);
+  };
+  if(this.plTie)this.plTie.onclick=()=>{
+   if(this.api.isTying?.())return this.run('untie');
+   const v=this.plSel?.value;
+   if(v)this.run(`ikat ${v}`);
   };
   if(this.btn)this.btn.onclick=()=>{this.btn.blur();this.toggle()};
   const close=$('#dev-close');
@@ -112,8 +124,14 @@ export class DevConsole{
   if(this.btn)this.btn.hidden=!ok;
   if(this.flyHint)this.flyHint.hidden=!fly;
   if(this.statusEl){
-   this.statusEl.textContent=`FLY ${fly?'ON':'OFF'} (${this.api.flySpeed()} m/s) · RADAR ${radar?'ON':'OFF'}`;
+   const parts=[`FLY ${fly?'ON':'OFF'} (${this.api.flySpeed()} m/s)`,`RADAR ${radar?'ON':'OFF'}`];
+   if(this.api.isCarrying?.())parts.push(`GENDONG ${this.api.carryName?.()}`);
+   if(this.api.isTying?.())parts.push(`IKAT ${this.api.tieName?.()}`);
+   if(this.api.isBuilderOpen?.())parts.push('STUDIO ON');
+   this.statusEl.textContent=parts.join(' · ');
   }
+  if(this.plCarry)this.plCarry.textContent=this.api.isCarrying?.()?'Lepas':'Gendong';
+  if(this.plTie)this.plTie.textContent=this.api.isTying?.()?'Lepas Ikat':'Ikat';
   if(this.open)this.updateLayout();
  }
 
@@ -187,12 +205,16 @@ export class DevConsole{
     this.plSel.append(o);
     this.plSel.disabled=true;
     if(this.plGo)this.plGo.disabled=true;
+    if(this.plCarry)this.plCarry.disabled=!this.api.isCarrying?.();
+    if(this.plTie)this.plTie.disabled=!this.api.isTying?.();
    }else if(!peers.length){
     const o=el('option','','Belum ada player lain di room');
     o.value='';
     this.plSel.append(o);
     this.plSel.disabled=true;
     if(this.plGo)this.plGo.disabled=true;
+    if(this.plCarry)this.plCarry.disabled=!this.api.isCarrying?.();
+    if(this.plTie)this.plTie.disabled=!this.api.isTying?.();
    }else{
     for(const p of peers){
      const o=el('option','',`${p.name} (${fmtDist(p.dist)} · ${fmtNum(p.mdpl)} mdpl)`);
@@ -202,6 +224,8 @@ export class DevConsole{
     if(prev&&peers.some(p=>p.name===prev))this.plSel.value=prev;
     this.plSel.disabled=false;
     if(this.plGo)this.plGo.disabled=false;
+    if(this.plCarry)this.plCarry.disabled=false;
+    if(this.plTie)this.plTie.disabled=false;
    }
   }
  }
@@ -270,7 +294,11 @@ export class DevConsole{
 
   if(cmd=='help'||cmd=='?'){
    this.log('Perintah Developer Console:','ok');
-   this.log('  fly [on|off|kecepatan]  — aktifkan/matikan terbang (Spasi naik, C turun, Shift cepat)');
+   this.log('  fly [on|off|kecepatan]  — aktifkan/matikan terbang (bisa sambil gendong & tarik player)');
+   this.log('  build [on|off|add <tipe>] — buka Obby Studio (tambah, pindah, ubah ukuran, warna, hapus)');
+   this.log('  carry / gendong <nama>  — gendong player (bisa langsung diajak terbang)');
+   this.log('  ikat / tie <nama>       — ikat player dengan tali 3D dan tarik mengikutimu');
+   this.log('  lepas / untie           — turunkan gendongan atau lepas ikatan tali');
    this.log('  speed <angka>           — atur kecepatan terbang (4–80 m/s)');
    this.log('  tp basecamp | puncak    — teleport ke basecamp atau puncak');
    this.log('  tp pos <nomor/nama>     — teleport ke pos/camp (mis. tp pos 1, tp pos 2, tp camp)');
@@ -398,6 +426,70 @@ export class DevConsole{
    return this.handleTp(arg);
   }
 
+  if(cmd=='build'||cmd=='studio'||cmd=='editor'||cmd=='obby'){
+   if(arg.toLowerCase().startsWith('add ')){
+    const tp=arg.slice(4).trim().toLowerCase();
+    this.api.toggleBuilder?.(true);
+    this.api.builderAdd?.(tp);
+    this.log(`Menambahkan objek "${tp}" di Obby Studio.`,'ok');
+    return true;
+   }
+   let next=null;
+   if(/^(on|1|aktif|buka)$/i.test(arg))next=true;
+   else if(/^(off|0|mati|tutup)$/i.test(arg))next=false;
+   const on=this.api.toggleBuilder?.(next);
+   this.log(`Obby Studio ${on?'TERBUKA — klik objek di layar 3D untuk edit/relokasi/warnai/hapus':'DITUTUP'}.`,on?'ok':'info');
+   this.updateBadges();
+   return true;
+  }
+
+  if(cmd=='carry'||cmd=='gendong'){
+   if(!arg){
+    if(this.api.isCarrying?.()){this.api.dropCarry?.();this.log('Gendongan diturunkan.','info');return true}
+    const v=this.plSel?.value;
+    if(v)return this.run(`carry ${v}`);
+    this.log('Gunakan: carry <nama player> atau pilih player di dropdown.','err');
+    return false;
+   }
+   const target=this.findPlayer(arg);
+   if(!target)return false;
+   this.api.carryPlayer?.(target);
+   this.log(`Menggendong ${target.name}. Aktifkan "fly" untuk langsung mengajaknya terbang!`,'ok');
+   this.updateBadges();
+   return true;
+  }
+
+  if(cmd=='ikat'||cmd=='tie'||cmd=='tether'){
+   if(/^(off|0|lepas)$/i.test(arg)){
+    this.api.untiePlayer?.();
+    this.log('Ikatan tali dilepas.','info');
+    this.updateBadges();
+    return true;
+   }
+   if(!arg){
+    if(this.api.isTying?.()){this.api.untiePlayer?.();this.log('Ikatan tali dilepas.','info');return true}
+    const v=this.plSel?.value;
+    if(v)return this.run(`ikat ${v}`);
+    this.log('Gunakan: ikat <nama player> atau pilih player di dropdown.','err');
+    return false;
+   }
+   const target=this.findPlayer(arg);
+   if(!target)return false;
+   this.api.tiePlayer?.(target);
+   this.log(`Mengikat ${target.name} dengan tali penarik. Jalan atau terbang untuk menariknya!`,'ok');
+   this.updateBadges();
+   return true;
+  }
+
+  if(cmd=='lepas'||cmd=='drop'||cmd=='untie'){
+   let did=false;
+   if(this.api.isCarrying?.()){this.api.dropCarry?.();this.log('Gendongan diturunkan.','info');did=true}
+   if(this.api.isTying?.()){this.api.untiePlayer?.();this.log('Ikatan tali dilepas.','info');did=true}
+   if(!did)this.log('Tidak ada pemain yang sedang digendong atau diikat.','warn');
+   this.updateBadges();
+   return true;
+  }
+
   this.log(`Perintah tidak dikenal: "${cmd}". Ketik "help" untuk bantuan.`,'err');
   return false;
  }
@@ -502,6 +594,21 @@ export class DevConsole{
   this.log(`Teleport ke Checkpoint ${target.num} — ${target.label} (${fmtNum(target.mdpl)} mdpl).`,'ok');
   this.refreshLists();
   return true;
+ }
+
+ findPlayer(query){
+  const peers=this.api.players().filter(p=>p.on&&p.init);
+  const q=String(query||'').toLowerCase();
+  const exact=peers.find(p=>p.name.toLowerCase()===q);
+  const matches=exact?[exact]:peers.filter(p=>p.name.toLowerCase().includes(q));
+  if(matches.length===1)return matches[0];
+  if(matches.length>1){
+   this.log(`Ada ${matches.length} pemain cocok untuk "${query}":`,'warn');
+   for(const p of matches)this.log(`  ${p.name} (${fmtNum(p.mdpl)} mdpl)`,'info');
+   return null;
+  }
+  this.log(this.api.inRoom()?`Pemain "${query}" tidak ditemukan atau belum masuk dunia.`:'Kamu sedang bermain solo (tidak ada pemain lain).','err');
+  return null;
  }
 
  tpToPlayer(query,silentMiss=false){
