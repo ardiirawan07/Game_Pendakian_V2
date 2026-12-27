@@ -100,18 +100,111 @@ export class Hiker{
   this.initIron();
   this.init()}
  initJets(){if(this.jets)return;const bs=this.b;
-  // pendorong repulsor gaya Iron Man (shader plasma HDR, shock diamond, halo emitter, & cahaya dinamis)
+  // pendorong repulsor realistis: inti Mach membulat + selubung api turbulen (FBM seamless) + aura kabut plasma melebar (tidak lancip)
   this.jets=[];
   this.jetU={uTime:{value:0},uPower:{value:0},uBoost:{value:0}};
-  const jv='varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}';
-  const jCoreM=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:this.jetU,vertexShader:jv,fragmentShader:'uniform float uTime,uPower,uBoost;varying vec3 vN,vV;void main(){float f=pow(max(dot(normalize(vN),normalize(vV)),0.),1.45);float fl=.88+.12*sin(uTime*58.+vN.x*9.);vec3 col=mix(vec3(.16,.88,2.6),vec3(2.8,3.8,5.2),pow(f,1.6));gl_FragColor=vec4(col*f*uPower*(1.+.45*uBoost)*fl,f*uPower);}'});
-  const mkPlumeM=(outer)=>new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{...this.jetU,uOuter:{value:outer}},vertexShader:jv,fragmentShader:`uniform float uTime,uPower,uBoost,uOuter;varying vec2 vUv;varying vec3 vN,vV;void main(){float s=1.-vUv.y;float fres=pow(abs(dot(normalize(vN),normalize(vV))),mix(.85,1.6,uOuter));float a=vUv.x*6.2831853;float t1=sin(s*14.-uTime*36.+sin(a*3.+uTime*10.)*.75);float t2=sin(s*28.-uTime*56.-cos(a*5.-uTime*14.)*.6);float turb=.74+.16*t1+.10*t2;float sh=pow(.5+.5*sin(s*mix(20.,30.,uBoost)-uTime*44.),4.)*smoothstep(.02,.14,s)*smoothstep(.92,.22,s);float env=smoothstep(0.,.06,s)*pow(max(1.-s,0.),mix(1.3,1.95,uOuter));vec3 cCore=vec3(2.6,3.5,4.8),cMid=vec3(.22,1.35,3.2),cTail=vec3(.05,.38,1.85);vec3 col=mix(cCore,cMid,smoothstep(0.,.38,s));col=mix(col,cTail,smoothstep(.32,1.,s));col+=vec3(1.5,2.2,3.4)*sh*(.55+.65*uBoost)*(1.-uOuter*.55);float inten=fres*env*turb*uPower*mix(1.15,.62,uOuter)*(1.+.5*uBoost);gl_FragColor=vec4(col*inten,clamp(inten,0.,1.));}`});
-  const jInM=mkPlumeM(0),jOutM=mkPlumeM(1);
-  const mkJet=(bn,x,y,z,r1,r2,len,rx,rz)=>{const g=new T.Group(),core=new T.Mesh(new T.SphereGeometry(r1*1.7,12,10),jCoreM),inner=new T.Mesh(new T.CylinderGeometry(r1*.68,r2*.26,len*.78,14,1,true).translate(0,-len*.39,0),jInM),outer=new T.Mesh(new T.CylinderGeometry(r1*1.12,r2*1.48,len*1.28,16,1,true).translate(0,-len*.64,0),jOutM);g.add(core,inner,outer);g.position.set(x,y,z);g.rotation.set(rx,0,rz);g.visible=false;bs[bn].add(g);this.jets.push({g,core,inner,outer,baseLen:len})};
-  mkJet('haL',-.012,-.075,.006,.016,.048,.32,-.18,0);
-  mkJet('haR',.012,-.075,.006,.016,.048,.32,-.18,0);
-  mkJet('ftL',0,-.085,.055,.026,.082,.54,0,0);
-  mkJet('ftR',0,-.085,.055,.026,.082,.54,0,0)}
+  const mkLathe=(len,rFn,segY=18,segR=24)=>{
+   const pts=[];
+   for(let i=0;i<=segY;i++){
+    const s=i/segY;
+    pts.push(new T.Vector2(Math.max(.001,rFn(s)),-s*len));
+   }
+   const g=new T.LatheGeometry(pts,segR);
+   g.computeVertexNormals();
+   return g;
+  };
+  const jv=`uniform float uTime,uBoost;varying vec2 vUv;varying vec3 vN,vV;varying float vS;
+   void main(){
+    vUv=uv;float s=uv.y;vS=s;
+    vec3 p=position;
+    float ang=uv.x*6.2831853;
+    float spd=16.+10.*uBoost;
+    float wob=s*s*(.014+.012*uBoost);
+    float radPulse=1.+sin(s*14.-uTime*spd+sin(ang*2.+uTime*7.))*.055*s;
+    p.x=p.x*radPulse+sin(s*9.-uTime*(spd*1.15))*wob;
+    p.z=p.z*radPulse+cos(s*7.5-uTime*(spd*.95))*wob;
+    vec4 mv=modelViewMatrix*vec4(p,1.);
+    vN=normalize(normalMatrix*normal);
+    vV=normalize(-mv.xyz);
+    gl_Position=projectionMatrix*mv;
+   }`;
+  const jCoreM=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:this.jetU,
+   vertexShader:'varying vec3 vN,vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+   fragmentShader:'uniform float uTime,uPower,uBoost;varying vec3 vN,vV;void main(){float f=pow(max(dot(normalize(vN),normalize(vV)),0.),3.4);float fl=.94+.06*sin(uTime*44.+vN.x*6.);vec3 col=mix(vec3(.12,.68,1.85),vec3(1.35,1.95,2.75),pow(f,1.4));float al=clamp(f*1.15*uPower,0.,.85);gl_FragColor=vec4(col*al*(1.+.22*uBoost)*fl,al);}'});
+  const mkPlumeM=(layer)=>new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
+   blending:layer>0?T.AdditiveBlending:T.NormalBlending,
+   side:T.DoubleSide,
+   uniforms:{...this.jetU,uLayer:{value:layer}},
+   vertexShader:jv,
+   fragmentShader:`uniform float uTime,uPower,uBoost,uLayer;varying vec2 vUv;varying vec3 vN,vV;varying float vS;
+    float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+    float vnoise(vec3 x){
+     vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+     return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),
+                    mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),
+                    mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
+    }
+    float fbm(vec3 p){float v=0.,a=.55;for(int i=0;i<3;i++){v+=a*vnoise(p);p=p*2.05+vec3(13.1,7.7,5.3);a*=.5;}return v;}
+    void main(){
+     float s=clamp(vS,0.,1.);
+     float ndv=abs(dot(normalize(vN),normalize(vV)));
+     float a=vUv.x*6.2831853;
+     float spd=mix(15.,25.,uBoost);
+     // koordinat silinder seamless (tanpa sambungan UV) mengalir deras ke arah ekor api
+     vec3 np=vec3(cos(a)*1.45,sin(a)*1.45,s*mix(4.2,2.8,step(.5,uLayer))-uTime*spd*.34);
+     float n=fbm(np);
+     float n2=vnoise(np*2.6+vec3(0.,0.,-uTime*spd*.48));
+     float fresPow=uLayer<.5?1.55:(uLayer<1.5?1.85:2.45);
+     float fres=pow(ndv,fresPow);
+     // erosi ujung api secara organik agar luruh jadi lidah-lidah plasma lembut, bukan titik lancip
+     float erode=smoothstep(.0,.52,(1.-s)+(n-.46)*mix(.30,1.05,s)+(n2-.5)*.28*s);
+     float head=smoothstep(0.,.12,s);
+     // simpul tekanan Mach (shock diamonds) lembut di dekat nozzle
+     float mach=pow(.5+.5*sin(s*mix(16.,22.,uBoost)-uTime*28.),2.6)*smoothstep(.05,.16,s)*smoothstep(.65,.18,s);
+     float env=head*erode*pow(max(1.-s,0.),uLayer<.5?.55:(uLayer<1.5?.72:1.05));
+     // gradasi temperatur plasma: inti putih-biru -> cyan elektrik -> biru kobalt lembut di ujung
+     vec3 cHot=vec3(1.42,1.95,2.75),cMid=vec3(.14,.82,2.18),cCool=vec3(.04,.26,1.38);
+     float temp=clamp(s*1.08+(1.-n)*.30,0.,1.);
+     vec3 col=mix(cHot,cMid,smoothstep(0.,.44,temp));
+     col=mix(col,cCool,smoothstep(.38,.94,temp));
+     col+=vec3(.62,1.12,1.95)*mach*(.34+.36*uBoost)*(1.-uLayer*.35);
+     float wLayer=uLayer<.5?1.15:(uLayer<1.5?.88:.42);
+     float inten=fres*env*(.58+.64*n)*uPower*wLayer*(1.+.28*uBoost);
+     float al=clamp(inten*(uLayer<.5?.84:(uLayer<1.5?.78:.50)),0.,uLayer<.5?.82:.92);
+     if(al<.006)discard;
+     gl_FragColor=vec4(col*(uLayer<.5?1.:inten),al);
+    }`});
+  const jInM=mkPlumeM(0),jMidM=mkPlumeM(1),jHazeM=mkPlumeM(2);
+  const mkJet=(bn,x,y,z,r1,len,rx,rz)=>{
+   const g=new T.Group();
+   // inti pijar lembut di dalam nozzle (tanpa kapsul putih keras)
+   const core=new T.Mesh(new T.SphereGeometry(r1*.74,16,12),jCoreM);
+   core.scale.set(1,.55,1);core.position.y=.006;
+   // 1. Inti Mach membulat seperti obor jet (membesar sedikit lalu membulat tumpul di ujung)
+   const inner=new T.Mesh(mkLathe(len*.58,s=>{
+    const swell=1+.20*Math.sin(Math.min(1,s*2.1)*Math.PI);
+    const dome=Math.pow(Math.max(0,1-Math.pow(s,1.9)),.52);
+    return r1*.82*swell*dome;
+   },16,22),jInM);
+   // 2. Mantel api turbulen melebar-bulat (melengkung lembut, luruh jadi lidah api oleh shader FBM)
+   const mid=new T.Mesh(mkLathe(len*1.08,s=>{
+    const swell=1+.38*Math.sin(Math.min(1,s*1.45)*Math.PI*.82);
+    const taper=1-.24*Math.pow(s,1.6);
+    return r1*1.06*swell*taper;
+   },22,24),jMidM);
+   // 3. Selubung kabut/aura panas biru yang mengembang halus ke udara
+   const outer=new T.Mesh(mkLathe(len*1.26,s=>{
+    return r1*(1.12+.85*Math.pow(s,.75));
+   },16,22),jHazeM);
+   g.add(core,inner,mid,outer);
+   g.position.set(x,y,z);g.rotation.set(rx,0,rz);g.visible=false;bs[bn].add(g);
+   this.jets.push({g,core,inner,mid,outer,baseLen:len})};
+  mkJet('haL',-.012,-.075,.006,.040,.54,-.18,0);
+  mkJet('haR',.012,-.075,.006,.040,.54,-.18,0);
+  mkJet('ftL',0,-.085,.055,.058,.80,0,0);
+  mkJet('ftR',0,-.085,.055,.058,.80,0,0)}
  // armor 3D Iron Man Mark 45 (siluet sculpted, clearcoat metalik, Arc Reactor heksagonal, helm berengsel, & flap sayap punggung)
  initIron(){if(this.im)return;this.im=buildIronMan(this,REST)}
  setIron(on,cepat){this.ironOn=!!on;if(cepat){this.iron=on?1:0;if(on&&!this.im)this.initIron();if(on&&!this.jets)this.initJets();this.updateIron(0)}}
@@ -140,9 +233,9 @@ export class Hiker{
   if(im.setAssembly)im.setAssembly(p,this.ironOn);
   if(im.uIron){
    const fb=clamp(this.flyBoost||0),fm=clamp(this.flyMove||0);
-   const pulse=.92+.08*Math.sin(this.t*14);
-   im.uIron.uIronGlow.value=smooth(.45,.92,p)*(1.15+fb*1.35+fm*.45)*pulse;
-   im.mGlow.emissiveIntensity=smooth(.48,.78,p)*(3.6+fb*2.6+fm*.8)*pulse;
+   const pulse=.94+.06*Math.sin(this.t*12);
+   im.uIron.uIronGlow.value=smooth(.45,.92,p)*(.92+fb*.85+fm*.30)*pulse;
+   im.mGlow.emissiveIntensity=smooth(.48,.78,p)*(1.85+fb*1.20+fm*.40)*pulse;
   }
   // cincin energi nanotech horizontal menyapu naik/turun selama transisi
   const inTr=p>.02&&p<.98;
@@ -268,16 +361,18 @@ export class Hiker{
   }
   if(this.jets){
    const on=FL>.04,fm=clamp(this.flyMove||0),fb=clamp(this.flyBoost||0),fv=mx(0,this.flyVert||0);
-   const pulse=.88+.08*Math.sin(this.t*46)+.04*Math.sin(this.t*79),pwr=FL*(.64+fm*.58+fb*.82+fv*.34)*pulse;
-   if(this.jetU){this.jetU.uTime.value=this.t;this.jetU.uPower.value=on?clamp(FL*(.78+fm*.28+fb*.42+fv*.18),0,1.65):0;this.jetU.uBoost.value=fb}
+   const pulse=.92+.05*Math.sin(this.t*42)+.03*Math.sin(this.t*71),pwr=FL*(.88+fm*.42+fb*.52+fv*.24)*pulse;
+   if(this.jetU){this.jetU.uTime.value=this.t;this.jetU.uPower.value=on?clamp(FL*(1.12+fm*.32+fb*.48+fv*.20),0,2.1):0;this.jetU.uBoost.value=fb}
    for(let i=0;i<this.jets.length;i++){
     const jt=this.jets[i];jt.g.visible=on;
     if(on){
-     const k=i<2?pwr*.86:pwr*1.08,w=clamp(.92+fb*.28+.06*Math.sin(this.t*63+i*2),.75,1.45);
-     jt.inner.scale.set(w*.96,clamp(k,.28,2.5),w*.96);
-     jt.outer.scale.set(w,clamp(k*(1.05+fb*.25),.32,2.85),w);
-     const cs=clamp(.85+fb*.35+.12*Math.sin(this.t*54+i),.6,1.6);
-     jt.core.scale.setScalar(cs);
+     jt.g.rotation.x=i<2?lerp(-.18,.38,fm):lerp(0,-.34,fm);
+     const k=i<2?pwr*.88:pwr*1.02,w=clamp(.96+fm*.14+fb*.28+.05*Math.sin(this.t*57+i*2),.84,1.42);
+     jt.inner.scale.set(w*.96,clamp(k,.55,1.38),w*.96);
+     if(jt.mid)jt.mid.scale.set(w*1.02,clamp(k*(1.04+fb*.12),.60,1.48),w*1.02);
+     jt.outer.scale.set(w*1.08,clamp(k*(1.08+fb*.16),.62,1.58),w*1.08);
+     const cs=clamp(.92+fb*.22+.08*Math.sin(this.t*48+i),.80,1.35);
+     jt.core.scale.set(cs,cs*.44,cs);
     }
    }
   }

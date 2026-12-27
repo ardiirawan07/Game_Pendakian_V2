@@ -101,8 +101,8 @@ function buatRepulsorFX(){
  const aP=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage),aA=new T.BufferAttribute(age,1).setUsage(T.DynamicDrawUsage),aS=new T.BufferAttribute(sz,1).setUsage(T.DynamicDrawUsage);
  g.setAttribute('position',aP);g.setAttribute('aAge',aA);g.setAttribute('aSz',aS);
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{uPr:{value:Math.min(2,devicePixelRatio||1)}},
-  vertexShader:'uniform float uPr;attribute float aAge,aSz;varying float vAge;void main(){vAge=aAge;if(aAge>=1.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float s=aSz*(1.15-aAge*.65);gl_PointSize=clamp(s*240.*uPr/max(-mv.z,.4),1.5,52.);}',
-  fragmentShader:'varying float vAge;void main(){if(vAge>=1.)discard;float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float core=smoothstep(.45,0.,d),halo=pow(max(1.-d,0.),2.2);vec3 c0=vec3(2.8,3.8,5.2),c1=vec3(.18,1.15,3.1),c2=vec3(.04,.24,1.3);vec3 col=mix(c0,c1,smoothstep(0.,.38,vAge));col=mix(col,c2,smoothstep(.35,1.,vAge));float al=(halo*.65+core*1.15)*(1.-vAge)*(1.-vAge);gl_FragColor=vec4(col*al,clamp(al,0.,1.));}'});
+  vertexShader:'uniform float uPr;attribute float aAge,aSz;varying float vAge;void main(){vAge=aAge;if(aAge>=1.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float s=aSz*(.75+aAge*.95);gl_PointSize=clamp(s*250.*uPr/max(-mv.z,.4),2.,64.);}',
+  fragmentShader:'varying float vAge;void main(){if(vAge>=1.)discard;float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float core=smoothstep(.52,0.,d),halo=pow(max(1.-d,0.),2.4);vec3 c0=vec3(1.85,2.55,3.5),c1=vec3(.16,.95,2.55),c2=vec3(.04,.26,1.25);vec3 col=mix(c0,c1,smoothstep(0.,.34,vAge));col=mix(col,c2,smoothstep(.32,1.,vAge));float al=(halo*.62+core*.75)*(1.-vAge)*(1.-vAge*.75);gl_FragColor=vec4(col*al,clamp(al,0.,.92));}'});
  const o=new T.Points(g,m);o.frustumCulled=false;o.visible=false;
  return{o,pos,age,sz,vel,life,aP,aA,aS,N,cur:0,acc:0,nz:[],dustT:0};
 }
@@ -140,22 +140,22 @@ function updateRepulsorFX(dt){
  }
  if(on){
   const nn=me.jetNozzles(R.nz),fm=me.flyMove||0,fb=me.flyBoost||0;
-  const rate=48+fm*65+fb*110;
+  const rate=72+fm*85+fb*135;
   R.acc+=dt*rate;
   while(R.acc>=1&&nn>0){
    R.acc-=1;
    const nz=R.nz[R.cur%nn],i=R.cur++%R.N,k=i*3;
-   const sp=(nz.hand?3.2:4.6)*(1+fm*.75+fb*1.35);
-   const spread=nz.hand?.45:.68;
+   const sp=(nz.hand?3.4:4.9)*(1+fm*.75+fb*1.35);
+   const spread=nz.hand?.42:.64;
    R.pos[k]=nz.p.x+(Math.random()-.5)*.04;
    R.pos[k+1]=nz.p.y+(Math.random()-.5)*.04;
    R.pos[k+2]=nz.p.z+(Math.random()-.5)*.04;
    R.vel[k]=nz.d.x*sp+(Math.random()-.5)*spread;
    R.vel[k+1]=nz.d.y*sp+(Math.random()-.5)*spread;
    R.vel[k+2]=nz.d.z*sp+(Math.random()-.5)*spread;
-   R.life[i]=.16+Math.random()*(.18+fb*.16);
+   R.life[i]=.18+Math.random()*(.20+fb*.18);
    R.age[i]=0;
-   R.sz[i]=(nz.hand?.11:.17)*(1+fb*.45)*(.7+Math.random()*.6);
+   R.sz[i]=(nz.hand?.16:.24)*(1+fb*.45)*(.72+Math.random()*.58);
    alive=true;
   }
   // hembusan debu/kabut tanah saat melayang rendah di atas permukaan

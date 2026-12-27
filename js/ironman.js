@@ -158,28 +158,29 @@ const ASSEMBLY_VERT=`
 }
 `;
 
-// buat material PBR metalik clearcoat (merah candy-crimson + trim emas champagne + gunmetal + aksen cyan bercahaya + perakitan per-bagian)
+// buat material PBR satin-metalik alami yang menyatu dengan cahaya, cuaca, dan warna lingkungan gunung
 function upgradeArmorMaterial(srcMat,uIron){
  const m=new T.MeshPhysicalMaterial({
   map:srcMat?.map||null,
   normalMap:srcMat?.normalMap||null,
-  normalScale:new T.Vector2(1.15,1.15),
+  normalScale:new T.Vector2(1.05,1.05),
   roughnessMap:srcMat?.roughnessMap||null,
   metalnessMap:srcMat?.metalnessMap||null,
-  metalness:.68,
-  roughness:.24,
-  clearcoat:1.0,
-  clearcoatRoughness:.09,
-  reflectivity:1.0,
-  envMapIntensity:1.8
+  metalness:.48,
+  roughness:.42,
+  clearcoat:.32,
+  clearcoatRoughness:.28,
+  reflectivity:.68,
+  envMapIntensity:.90
  });
  patch(m,{
-  key:'imGlb45p',
+  key:'imGlb45n',
   dry:true,
-  rim:.95,
+  rim:.55,
   uniforms:uIron,
-  vpars:`attribute float aPart;uniform vec4 uPartOff[${PART_COUNT}];uniform vec4 uPartPiv[${PART_COUNT}];uniform float uPartFlash[${PART_COUNT}];varying float vPartVis,vPartFlash;`,
-  fpars:'uniform float uIronGlow;varying float vPartVis,vPartFlash;float imCyan_=0.;',
+  vpars:`attribute float aPart;uniform vec4 uPartOff[${PART_COUNT}];uniform vec4 uPartPiv[${PART_COUNT}];uniform float uPartFlash[${PART_COUNT}];varying float vPartVis,vPartFlash;varying vec3 vImLoc;`,
+  vert:'vImLoc=position;',
+  fpars:'uniform float uIronGlow;varying float vPartVis,vPartFlash;varying vec3 vImLoc;float imCyan_=0.,imGr_=0.;',
   frag:{
    color_fragment:`#include <color_fragment>
    {
@@ -187,25 +188,38 @@ function upgradeArmorMaterial(srcMat,uIron){
     vec3 c_=diffuseColor.rgb;
     float mx_=max(c_.r,max(c_.g,c_.b));
     float lum_=dot(c_,vec3(.299,.587,.114));
+    // tekstur mikro halus agar permukaan logam terasa natural, bukan plastik licin
+    vec4 n_=texture2D(tNoise,vImLoc.xy*6.5+vImLoc.z*4.2);
+    imGr_=n_.g;
+    float micro_=.93+.14*n_.g;
     // deteksi bagian visor & garis energi biru-cyan pada tekstur asli
     imCyan_=smoothstep(.05,.20,min(c_.g,c_.b)-c_.r)*smoothstep(.15,.45,mx_);
     // deteksi rangka mekanis gelap (sendi, pinggang, ketiak)
     float dk_=smoothstep(.34,.14,lum_)*(1.-imCyan_);
-    // trim abu-abu terang menjadi aksen emas titanium champagne
+    // trim abu-abu terang menjadi aksen emas titanium hangat
     float gd_=smoothstep(.26,.46,lum_)*(1.-smoothstep(.54,.72,lum_))*(1.-imCyan_)*(1.-dk_);
-    // pelat armor putih utama menjadi merah candy-crimson metalik khas Iron Man
+    // pelat armor utama menjadi merah crimson satin alami yang selaras dengan warna gunung
     float rd_=clamp(1.-imCyan_-dk_-gd_,0.,1.);
-    vec3 colRed=vec3(.82,.045,.065)*(.72+.45*lum_);
-    vec3 colGold=vec3(.95,.78,.42)*(.78+.38*lum_);
-    vec3 colGun=vec3(.13,.15,.19)*(.65+1.1*lum_);
-    vec3 colCyan=vec3(.32,.92,1.0);
-    diffuseColor.rgb=colRed*rd_+colGold*gd_+colGun*dk_+colCyan*imCyan_;
+    vec3 colRed=vec3(.58,.115,.095)*(.76+.36*lum_)*micro_;
+    vec3 colGold=vec3(.76,.62,.38)*(.78+.34*lum_)*micro_;
+    vec3 colGun=vec3(.19,.21,.24)*(.70+.85*lum_)*micro_;
+    vec3 colCyan=vec3(.24,.68,.88);
+    vec3 base_=colRed*rd_+colGold*gd_+colGun*dk_+colCyan*imCyan_;
+    // selaraskan rona armor secara halus dengan cahaya matahari/langit sekitar & efek basah hujan
+    vec3 envTint_=mix(vec3(.88,.93,1.0),clamp(uSunCol,vec3(.55),vec3(1.25)),.45);
+    base_*=mix(vec3(1.),envTint_,.14);
+    base_*=1.-.22*uWet;
+    diffuseColor.rgb=base_;
    }`,
    roughnessmap_fragment:`#include <roughnessmap_fragment>
-   roughnessFactor=mix(roughnessFactor*.65,.20,1.-imCyan_);`,
+   {
+    float r_=mix(clamp(roughnessFactor*.78+.14,.28,.62),.26,imCyan_);
+    r_=clamp(r_+(imGr_-.5)*.10,.20,.72);
+    roughnessFactor=mix(r_,.22,uWet*.75);
+   }`,
    emissivemap_fragment:`#include <emissivemap_fragment>
-   totalEmissiveRadiance+=vec3(.28,.88,1.35)*imCyan_*uIronGlow*1.9;
-   totalEmissiveRadiance+=mix(vec3(.20,.88,1.45),vec3(1.35,.95,.35),.35)*vPartFlash*.55;`
+   totalEmissiveRadiance+=vec3(.14,.62,.98)*imCyan_*uIronGlow*(.58+.35*uNight);
+   totalEmissiveRadiance+=mix(vec3(.20,.88,1.45),vec3(1.35,.95,.35),.35)*vPartFlash*.48;`
   }
  });
  // sisipkan transformasi terbang per-bagian tepat setelah skinning_vertex agar mengikuti pose tubuh aktif
@@ -327,8 +341,8 @@ export function buildIronMan(hiker,REST){
      jb.getWorldPosition(_vPos);
      jt.g.parent.worldToLocal(_vPos);
      jt.g.position.copy(_vPos);
-     if(i<2)jt.g.position.y-=.035;
-     else jt.g.position.y-=.055;
+     if(i<2)jt.g.position.y-=.072;
+     else{jt.g.position.y-=.112;jt.g.position.z+=.028}
     }
    }
   }
