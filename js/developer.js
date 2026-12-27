@@ -7,7 +7,8 @@ const developer = user => user?.app_metadata?.jejak_developer === true;
 
 let session = null;
 let refresh = null;
-export const developerTitle = () => session ? sanitize(session.user.user_metadata?.jejak_title) || 'Developer' : '';
+export const isDeveloper = () => Boolean(session && developer(session.user));
+export const developerTitle = () => isDeveloper() ? sanitize(session.user.user_metadata?.jejak_title) || 'Developer' : '';
 
 async function request(path, {method = 'POST', token, body} = {}) {
  const response = await fetch(SUPABASE_URL.replace(/\/+$/, '') + path, {

@@ -54,6 +54,11 @@ dengan warna RGB yang bergerak. Preferensi perangkat untuk mengurangi animasi te
 Gelar tersimpan di akun dan terlihat oleh pemain di room yang sama. Sesi login berlaku selama
 halaman terbuka. Pemain tamu tetap bisa bermain seperti biasa.
 
+Saat masuk sebagai developer, tersedia **Developer Console** (tombol `>_ Dev`, tombol `` ` ``,
+atau `F2`) dengan perintah `fly`, `speed`, `tp basecamp`, `tp puncak`, `tp pos <nomor/nama>`,
+`tp <nama_player>`, `pos`, `players`, dan `radar` untuk melihat lokasi semua pemain di layar
+dan peta dari jarak mana saja.
+
 ## Kontrol
 
 WASD jalan, Shift lari, Spasi lompat, mouse memutar kamera, roda mouse zoom, E aksi, R duduk, T rebahan, Q minum,
