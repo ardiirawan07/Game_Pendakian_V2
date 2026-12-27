@@ -42,3 +42,8 @@ untuk game ini. Berkasnya ada di `assets/orang`. Pakaian, ransel, dan sepatu dib
 
 Letak jalan, bangunan, dan ladang basecamp Prau di `js/peta-prau.js` diolah dari data © kontributor
 [OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL 1.0.
+
+## Armor Terbang Developer (Grab3D, CC0)
+
+Model dasar armor 3D (`assets/models/iron_armor.glb`) berasal dari aset **Sci-Fi Soldier (Rigged)**
+di [Grab3D](https://grab3d.com/models/characters/sci-fi-soldier/) yang berlisensi **CC0 1.0 (Public Domain — gratis untuk penggunaan personal & komersial tanpa kewajiban atribusi)**, lalu dioptimalkan poligonnya dan diberi skema warna metalik merah-emas serta efek Arc Reactor & repulsor untuk mode terbang developer.

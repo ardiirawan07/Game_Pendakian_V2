@@ -5,6 +5,7 @@ import {patch,BUMP,BAYANG} from './gfx.js';
 import {noise,clamp,lerp,smooth,damp} from './util.js';
 import {ORANG,muatOrang,bahanKepala,bahanRambut,bahanTangan} from './orang.js';
 import {BAJU,BAJU_V,BAJU_F,bentukPonco,ponco_} from './baju.js';
+import {buildIronMan} from './ironman.js';
 const H=Math.hypot,mn=Math.min,mx=Math.max;
 const su=(a,b,k)=>{const h=mx(k-Math.abs(a-b),0)/k;return mn(a,b)-h*h*k*.25},ss=(a,b,k)=>-su(-a,b,k);
 const el=(x,y,z,cx,cy,cz,a,b,c)=>{x-=cx;y-=cy;z-=cz;const k0=H(x/a,y/b,z/c),k1=H(x/a/a,y/b/b,z/c/c);return k0<1e-4?-mn(a,b,c):k0*(k0-1)/k1};
@@ -111,127 +112,8 @@ export class Hiker{
   mkJet('haR',.012,-.075,.006,.016,.048,.32,-.18,0);
   mkJet('ftL',0,-.085,.055,.026,.082,.54,0,0);
   mkJet('ftR',0,-.085,.055,.026,.082,.54,0,0)}
- // armor 3D Iron Man (merah metalik, emas titanium, gunmetal, Arc Reactor, helm + faceplate engsel, & flap sayap punggung)
- initIron(){if(this.im)return;const bs=this.b;
-  const mRed=patch(new T.MeshStandardMaterial({color:0xa80d12,metalness:.86,roughness:.22}),{key:'imR',dry:true,rim:.75});
-  const mGold=patch(new T.MeshStandardMaterial({color:0xe6b43c,metalness:.90,roughness:.19}),{key:'imG',dry:true,rim:.8});
-  const mDark=patch(new T.MeshStandardMaterial({color:0x23272e,metalness:.74,roughness:.36}),{key:'imD',dry:true,rim:.4});
-  const mGlow=new T.MeshStandardMaterial({color:0xd8faff,emissive:0x4ce8ff,emissiveIntensity:3.8,roughness:.08,metalness:.1});
-  const mEye=new T.MeshStandardMaterial({color:0xe8fdff,emissive:0x68f0ff,emissiveIntensity:4.2,roughness:.05,metalness:.05});
-  const parts=[],all=[];
-  const reg=(bn,t0,t1,off)=>{const g=new T.Group();g.visible=false;bs[bn].add(g);const o={g,t0,t1,off:off||[0,0,0],bx:0,by:0,bz:0};parts.push(o);all.push(g);return o};
-  const addM=(parent,geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
-  // 1) DADA & ARC REACTOR (chest: REST [0,1.24,-.01])
-  const ch=reg('chest',0,.30,[0,.06,.12]);
-  addM(ch.g,new T.BoxGeometry(.30,.24,.19),mRed,0,.10,.015,0,0,0,1.02,1,1);
-  // pelat dada menyudut (V-taper superhero)
-  for(const s of[-1,1]){
-   addM(ch.g,new T.BoxGeometry(.145,.13,.065),mRed,s*.085,.135,.102,.12,s*-.24,s*-.08);
-   addM(ch.g,new T.BoxGeometry(.095,.032,.075),mGold,s*.115,.225,.055,.15,s*-.18,s*-.28);
-   addM(ch.g,new T.BoxGeometry(.065,.15,.14),mGold,s*.158,.055,.01,0,0,s*.12);
-  }
-  // punggung & tulang belakang mekanis
-  addM(ch.g,new T.BoxGeometry(.25,.24,.09),mRed,0,.11,-.095,-.06,0,0);
-  addM(ch.g,new T.BoxGeometry(.065,.23,.06),mGold,0,.10,-.132);
-  // rumah & inti Arc Reactor bercahaya di tengah dada
-  addM(ch.g,new T.CylinderGeometry(.056,.062,.024,18).rotateX(Math.PI/2),mDark,0,.13,.132);
-  addM(ch.g,new T.TorusGeometry(.048,.0075,8,20),mGold,0,.13,.142);
-  const arc=addM(ch.g,new T.CylinderGeometry(.040,.040,.016,18).rotateX(Math.PI/2),mGlow,0,.13,.144);
-  // flap stabilisator udara di punggung (terbuka saat hover/boost)
-  const flaps=[];
-  for(const s of[-1,1]){
-   const piv=new T.Group();piv.position.set(s*.095,.18,-.13);
-   addM(piv,new T.BoxGeometry(.085,.16,.022),mRed,s*.025,-.065,-.012,0,s*-.18,s*.16);
-   addM(piv,new T.BoxGeometry(.045,.11,.026),mGold,s*.025,-.065,-.014,0,s*-.18,s*.16);
-   ch.g.add(piv);flaps.push({piv,s});
-  }
-  // 2) PERUT BERSEGMEN (spine: REST [0,1.06,0])
-  const sp=reg('spine',.06,.34,[0,-.05,.09]);
-  addM(sp.g,new T.CylinderGeometry(.138,.128,.19,14),mDark,0,.085,0,0,0,0,1.08,1,.82);
-  for(let r=0;r<3;r++){
-   addM(sp.g,new T.BoxGeometry(.21-r*.014,.044,.048),mRed,0,.145-r*.052,.102-r*.004);
-   for(const s of[-1,1])addM(sp.g,new T.BoxGeometry(.058,.042,.12),mGold,s*(.122-r*.006),.145-r*.052,.015);
-  }
-  // 3) PINGGUL & SABUK ARMOR (pelvis: REST [0,.95,0])
-  const pv=reg('pelvis',.12,.40,[0,-.08,0]);
-  addM(pv.g,new T.BoxGeometry(.29,.12,.21),mRed,0,.01,0);
-  addM(pv.g,new T.BoxGeometry(.12,.14,.18),mRed,0,-.045,.025);
-  for(const s of[-1,1])addM(pv.g,new T.BoxGeometry(.048,.11,.15),mGold,s*.152,.005,0,0,0,s*.14);
-  // 4) LEHER MEKANIS (neck: REST [0,1.48,-.015])
-  const nk=reg('neck',.44,.70,[0,.05,0]);
-  addM(nk.g,new T.CylinderGeometry(.058,.072,.10,12),mDark,0,.045,.005);
-  addM(nk.g,new T.TorusGeometry(.068,.012,8,16).rotateX(Math.PI/2),mGold,0,.01,.005);
-  // 5) HELM IRON MAN + FACEPLATE EMAS BERENGSEL + MATA BERCAHAYA (head: REST [0,1.56,-.01])
-  const hd=reg('head',.48,.76,[0,.14,-.06]);
-  addM(hd.g,new T.SphereGeometry(.104,18,16),mRed,0,.11,.01,0,0,0,.95,1.12,1.06);
-  addM(hd.g,new T.BoxGeometry(.138,.095,.14),mRed,0,.05,.018);
-  for(const s of[-1,1]){
-   addM(hd.g,new T.CylinderGeometry(.032,.032,.024,14).rotateZ(Math.PI/2),mGold,s*.098,.105,.005);
-   addM(hd.g,new T.BoxGeometry(.024,.065,.095),mRed,s*.086,.065,.038,0,s*.15,0);
-  }
-  // faceplate emas dengan engsel di dahi agar bisa menutup otomatis saat transformasi
-  const fp=new T.Group();fp.position.set(0,.195,.088);
-  addM(fp,new T.BoxGeometry(.124,.155,.046),mGold,0,-.082,.012,.06,0,0);
-  addM(fp,new T.BoxGeometry(.096,.042,.052),mGold,0,-.155,.016,.14,0,0);
-  // garis rahang & mulut
-  addM(fp,new T.BoxGeometry(.056,.010,.054),mDark,0,-.148,.018);
-  // celah mata bercahaya biru-putih khas Iron Man
-  for(const s of[-1,1])addM(fp,new T.BoxGeometry(.036,.013,.014),mEye,s*.032,-.068,.036,0,s*-.12,s*-.14);
-  hd.g.add(fp);
-  // helper menyelaraskan armor sepanjang segmen tulang A -> B
-  const mkLimb=(bnA,bnB,t0,t1,off,buildFn)=>{
-   const o=reg(bnA,t0,t1,off),a=REST[bnA],b=REST[bnB];
-   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=H(dx,dy,dz)||.2;
-   const seg=new T.Group();
-   seg.quaternion.setFromUnitVectors(DN,new T.Vector3(dx,dy,dz).normalize());
-   o.g.add(seg);buildFn(seg,L,bnA.endsWith('L')?1:-1);return o;
-  };
-  for(const[s,g]of[['L',1],['R',-1]]){
-   // bahu + lengan atas (uaL/R -> faL/R)
-   mkLimb('ua'+s,'fa'+s,.16,.46,[g*.14,.06,0],(seg,L,sg)=>{
-    addM(seg,new T.SphereGeometry(.078,14,12),mRed,sg*.012,.015,0,0,0,0,1.12,.92,1.08);
-    addM(seg,new T.TorusGeometry(.066,.009,8,16).rotateX(Math.PI/2),mGold,sg*.012,-.035,0);
-    addM(seg,new T.CylinderGeometry(.058,.050,L*.78,12),mGold,0,-L*.48,0);
-    addM(seg,new T.BoxGeometry(.032,L*.52,.076),mRed,sg*.048,-L*.44,0);
-    addM(seg,new T.SphereGeometry(.048,10,10),mDark,0,-L*.94,0);
-   });
-   // lengan bawah / gauntlet (faL/R -> haL/R)
-   mkLimb('fa'+s,'ha'+s,.30,.62,[g*.12,-.04,.06],(seg,L)=>{
-    addM(seg,new T.CylinderGeometry(.052,.042,L*.88,12),mRed,0,-L*.46,0);
-    addM(seg,new T.CylinderGeometry(.046,.046,.042,12),mGold,0,-L*.82,0);
-   });
-   // telapak tangan armor + emitter repulsor
-   const ha=reg('ha'+s,.42,.72,[g*.08,-.06,.05]);
-   addM(ha.g,new T.BoxGeometry(.062,.092,.048),mRed,0,-.045,.006);
-   addM(ha.g,new T.BoxGeometry(.052,.038,.052),mGold,0,-.028,.012);
-   addM(ha.g,new T.CylinderGeometry(.022,.022,.012,12),mGlow,g*-.012,-.082,.006);
-   // paha (thL/R -> shL/R)
-   mkLimb('th'+s,'sh'+s,.22,.54,[g*.10,0,.06],(seg,L,sg)=>{
-    addM(seg,new T.CylinderGeometry(.092,.072,L*.88,14),mGold,0,-L*.46,0,0,0,0,1.0,1,1.06);
-    addM(seg,new T.BoxGeometry(.042,L*.66,.115),mRed,sg*.074,-L*.42,.01);
-    addM(seg,new T.SphereGeometry(.066,12,10),mDark,0,-L*.95,.01);
-   });
-   // betis & pelindung lutut (shL/R -> ftL/R)
-   mkLimb('sh'+s,'ft'+s,.34,.66,[g*.08,-.05,.08],(seg,L)=>{
-    addM(seg,new T.BoxGeometry(.096,.105,.062),mRed,0,-.03,.068,.16,0,0);
-    addM(seg,new T.CylinderGeometry(.074,.058,L*.88,14),mRed,0,-L*.48,0,0,0,0,1.0,1,1.08);
-    addM(seg,new T.BoxGeometry(.064,L*.52,.042),mGold,0,-L*.48,-.056);
-   });
-   // sepatu jet thruster Iron Man (ftL/R)
-   const ft=reg('ft'+s,.44,.74,[0,-.10,.08]);
-   addM(ft.g,new T.BoxGeometry(.108,.095,.235),mRed,0,-.042,.058);
-   addM(ft.g,new T.BoxGeometry(.098,.052,.11),mGold,0,-.028,.125,.18,0,0);
-   addM(ft.g,new T.CylinderGeometry(.034,.038,.018,14),mGlow,0,-.090,.055);
-  }
-  // cincin energi nanotech yang menyapu tubuh saat transformasi
-  const ringM=new T.MeshBasicMaterial({color:0x4ceeff,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-  const ring=new T.Mesh(new T.TorusGeometry(.42,.024,10,32).rotateX(Math.PI/2),ringM);
-  ring.visible=false;this.root.add(ring);
-  const ring2M=new T.MeshBasicMaterial({color:0xffc84a,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-  const ring2=new T.Mesh(new T.TorusGeometry(.36,.014,8,28).rotateX(Math.PI/2),ring2M);
-  ring2.visible=false;this.root.add(ring2);
-  this.im={parts,all,fp,flaps,arc,mGlow,mEye,ring,ring2,ringM,ring2M,hidBody:false,hidGear:false};
- }
+ // armor 3D Iron Man Mark 45 (siluet sculpted, clearcoat metalik, Arc Reactor heksagonal, helm berengsel, & flap sayap punggung)
+ initIron(){if(this.im)return;this.im=buildIronMan(this,REST)}
  setIron(on,cepat){this.ironOn=!!on;if(cepat){this.iron=on?1:0;if(on&&!this.im)this.initIron();if(on&&!this.jets)this.initJets();this.updateIron(0)}}
  updateIron(dt){
   if(this.rig){if((this.fly||0)>.06&&!this.ironOn)this.ironOn=true;else if((this.fly||0)<.02&&this.ironOn)this.ironOn=false}
@@ -242,7 +124,7 @@ export class Hiker{
   const p=this.iron,im=this.im,active=p>.002;
   if(!active){
    if(im.ring.visible)im.ring.visible=im.ring2.visible=false;
-   for(let i=0;i<im.all.length;i++)im.all[i].visible=false;
+   if(im.wrap)im.wrap.visible=false;
    if(!this.rig&&(im.hidBody||im.hidGear)){
     im.hidBody=im.hidGear=false;
     for(const k in this.parts)this.parts[k].visible=true;
@@ -252,26 +134,15 @@ export class Hiker{
    }
    return;
   }
-  for(let i=0;i<im.parts.length;i++){
-   const o=im.parts[i],u=smooth(o.t0,o.t1,p);
-   o.g.visible=u>.005;
-   if(o.g.visible){
-    const sc=lerp(.01,1,u),k=1-u;
-    o.g.scale.setScalar(sc);
-    o.g.position.set(o.off[0]*k,o.off[1]*k,o.off[2]*k);
-   }
+  if(im.wrap)im.wrap.visible=im.ready;
+  // sapuan nanotech dari kaki ke kepala selama transformasi (0 -> 1)
+  if(im.uIron){
+   const fb=clamp(this.flyBoost||0),fm=clamp(this.flyMove||0);
+   const pulse=.92+.08*Math.sin(this.t*14);
+   im.uIron.uIronCut.value=p>=.99?2.2:lerp(-.05,1.92,p);
+   im.uIron.uIronGlow.value=smooth(.05,.35,p)*(1.15+fb*1.35+fm*.45)*pulse;
+   im.mGlow.emissiveIntensity=smooth(.05,.35,p)*(3.6+fb*2.6+fm*.8)*pulse;
   }
-  // faceplate helm menutup dengan engsel di akhir transformasi
-  const fpU=smooth(.60,.88,p);
-  im.fp.rotation.x=lerp(-1.18,0,fpU);
-  // mata & Arc Reactor menyala terang saat helm terkunci dan saat boost
-  const eyeU=smooth(.76,.98,p),fb=clamp(this.flyBoost||0),fm=clamp(this.flyMove||0);
-  const pulse=.92+.08*Math.sin(this.t*14);
-  im.mEye.emissiveIntensity=eyeU*(4.2+fb*2.4)*pulse;
-  im.mGlow.emissiveIntensity=smooth(.02,.28,p)*(3.6+fb*2.6+fm*.8)*pulse;
-  // flap sayap punggung terbuka sedikit saat transformasi/hover/boost
-  const tr=Math.sin(p*Math.PI),flapOpen=.12+tr*.32+fb*.42+(1-fm)*(this.fly||0)*.14;
-  for(const f of im.flaps){f.piv.rotation.y=f.s*-flapOpen;f.piv.rotation.x=flapOpen*.5}
   // cincin energi nanotech menyapu naik/turun selama transisi
   const inTr=p>.02&&p<.98;
   im.ring.visible=im.ring2.visible=inTr;
@@ -284,7 +155,7 @@ export class Hiker{
   }
   // sembunyikan perlengkapan & tubuh pendaki saat tertutup armor penuh
   if(!this.rig){
-   const hg=p>.25,hb=p>.52;
+   const hg=p>.25,hb=p>.52&&im.ready;
    if(hg!==im.hidGear||hb!==im.hidBody){
     im.hidGear=hg;im.hidBody=hb;
     if(hb){
@@ -409,7 +280,7 @@ export class Hiker{
    }
   }
   /* kedipan acak, dan jari yang mengendur saat tidak memegang tongkat */if(this.rahang){this.kd=(this.kd??2)-dt;if(this.kd<-.17)this.kd=Math.random()<.18?.12:1.6+Math.random()*3.6;const k=this.kd<0?Math.sin(clamp(-this.kd/.17)*Math.PI):0;this.rahang.value.z=mx(k,this.lie>.9?1:0,ngos*(.28+tarikNapas*.17));const j=this.jari,g=this.genggam||this.aksi?this.aksi.jari||[.35,.45]:[np*.8,np*.8];j.x=damp(j.x,g[0],10,dt);j.y=damp(j.y,g[1],10,dt)}
-  R.updateMatrixWorld(true);const iv=_m.copy(R.matrixWorld).invert();if(!this.aksi&&!this.peran){if(sit>.02&&L<.5&&FL<.2)this.tumpu(iv,sit*(1-L*2));if(this.lepas>0&&FL<.2){const k=smooth(0,1,this.lepas);LENGAN.forEach((n,i)=>b[n].quaternion.slerp(this.qL[i],k));b.chest.updateMatrixWorld(true)}}if(this.aksi)this.aksi.lengan(this,iv);else if(this.peran)this.peran.lengan(this,iv);for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1,pl=this.poles[i];const rb=!this.packed&&!this.noGear&&!this.noPole&&!this.peran&&(this.sit>.3||this.lie>.3);if(rb){/* tongkat disandarkan pada ransel yang diletakkan */const q=this.gear.position;pl.visible=true;pl.position.set(q.x-.07+i*.13,q.y+.90+.95,q.z-.10);pl.quaternion.setFromUnitVectors(DN,_b.set(i*.05-.02,-.95,.58).normalize());continue}pl.visible=!(this.noPole||FL>.15||IR>.10||this.mk>.02&&this.mk<.98||this.jk>.02&&this.jk<.98||!this.packed||this.tumble>.25||this.aksi||i==0&&this.wave>.1);_a.set(g*-.016,-.098,.016).applyMatrix4(b['ha'+s].matrixWorld).applyMatrix4(iv);const o=ft[1-i];const lift=mx(0,o[1]-this.fy[1-i])*.7;_b.set(g*.33,this.fy[1-i]+lift+(sit>.5?0:0),lerp(o[2]*.9+.10,.25,sit)-run*.35);if(air>.2||run>.6)_b.set(_a.x+g*.12,_a.y-.8,_a.z-.7);_b.sub(_a);if(_b.length()<1.0&&run<.6&&sit<.5){/* tancapkan miring ke belakang */const need=Math.sqrt(mx(.01,1.13*1.13-_b.y*_b.y-_b.x*_b.x));_b.z=-need*.75}pl.position.copy(_a);pl.quaternion.setFromUnitVectors(DN,_b.normalize())}if(this.mk>0)this.kainLengan()}
+  R.updateMatrixWorld(true);if(this.im?.ready&&(this.iron||0)>.002)this.im.syncPose(this);const iv=_m.copy(R.matrixWorld).invert();if(!this.aksi&&!this.peran){if(sit>.02&&L<.5&&FL<.2)this.tumpu(iv,sit*(1-L*2));if(this.lepas>0&&FL<.2){const k=smooth(0,1,this.lepas);LENGAN.forEach((n,i)=>b[n].quaternion.slerp(this.qL[i],k));b.chest.updateMatrixWorld(true)}}if(this.aksi)this.aksi.lengan(this,iv);else if(this.peran)this.peran.lengan(this,iv);for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1,pl=this.poles[i];const rb=!this.packed&&!this.noGear&&!this.noPole&&!this.peran&&(this.sit>.3||this.lie>.3);if(rb){/* tongkat disandarkan pada ransel yang diletakkan */const q=this.gear.position;pl.visible=true;pl.position.set(q.x-.07+i*.13,q.y+.90+.95,q.z-.10);pl.quaternion.setFromUnitVectors(DN,_b.set(i*.05-.02,-.95,.58).normalize());continue}pl.visible=!(this.noPole||FL>.15||IR>.10||this.mk>.02&&this.mk<.98||this.jk>.02&&this.jk<.98||!this.packed||this.tumble>.25||this.aksi||i==0&&this.wave>.1);_a.set(g*-.016,-.098,.016).applyMatrix4(b['ha'+s].matrixWorld).applyMatrix4(iv);const o=ft[1-i];const lift=mx(0,o[1]-this.fy[1-i])*.7;_b.set(g*.33,this.fy[1-i]+lift+(sit>.5?0:0),lerp(o[2]*.9+.10,.25,sit)-run*.35);if(air>.2||run>.6)_b.set(_a.x+g*.12,_a.y-.8,_a.z-.7);_b.sub(_a);if(_b.length()<1.0&&run<.6&&sit<.5){/* tancapkan miring ke belakang */const need=Math.sqrt(mx(.01,1.13*1.13-_b.y*_b.y-_b.x*_b.x));_b.z=-need*.75}pl.position.copy(_a);pl.quaternion.setFromUnitVectors(DN,_b.normalize())}if(this.mk>0)this.kainLengan()}
  // duduk santai: kedua lengan bawah bertumpu di lutut
  tumpu(iv,w){const b=this.b;b.chest.matrixWorld.decompose(_sx,_qc,_sy);_qc.premultiply(_sq.setFromRotationMatrix(_sm.extractRotation(iv)));for(let i=0;i<2;i++){const s=i?'R':'L',g=i?-1:1,k=w*(i==0?1-clamp(this.wave):1)*(this.mk>0&&this.mk<1?1-Math.sin(this.mk*Math.PI):1)*(this.jk>0&&this.jk<1?1-Math.sin(this.jk*Math.PI):1);if(k<.01)continue;const ua=b['ua'+s],fa=b['fa'+s],u=REST['ua'+s],f=REST['fa'+s],h=REST['ha'+s];_sx.set(f[0]-u[0],f[1]-u[1],f[2]-u[2]);_sy.set(h[0]-f[0],h[1]-f[1],h[2]-f[2]);const l1=_sx.length(),l2=_sy.length();
    const o=_sp.setFromMatrixPosition(ua.matrixWorld).applyMatrix4(iv),p=_st.setFromMatrixPosition(b['sh'+s].matrixWorld).applyMatrix4(iv);p.x-=g*(this.seat?.0:.035);p.y+=this.seat?.085:.075;p.z+=this.seat?-.02:.075;p.sub(o);let d=mn(p.length(),(l1+l2)*.99);p.normalize();const c=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),e=_sz.set(g*.75,-1,-.15);e.addScaledVector(p,-e.dot(p)).normalize();const A=_sd.copy(p).multiplyScalar(c*l1).addScaledVector(e,Math.sqrt(1-c*c)*l1),B=p.multiplyScalar(d).sub(A).normalize();A.normalize();
