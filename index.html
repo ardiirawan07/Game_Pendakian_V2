@@ -5,7 +5,55 @@
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head>
 <body class="menu"><canvas id="c" aria-label="Dunia pendakian 3D"></canvas>
-<div id="load"><div class="ld"><b>Jejak Puncak</b><svg viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 84 60 70 110 74 170 52 230 58 300 30 350 38 410 12 440 6 480 24 540 50 600 62"/><path class="f" pathLength="1" d="M0 84 60 70 110 74 170 52 230 58 300 30 350 38 410 12 440 6 480 24 540 50 600 62"/></svg><span id="lt" role="status">Menyiapkan jalur</span></div></div>
+<div id="load" style="--p:0;--px:0;--py:0">
+ <div class="ld-bg" aria-hidden="true">
+  <div class="ld-sky"></div>
+  <div class="ld-stars"></div>
+  <div class="ld-sun"></div>
+  <div class="ld-layer ld-far"><svg viewBox="0 0 1600 320" preserveAspectRatio="none"><path d="M0 320V210L110 150L215 186L340 108L465 162L595 92L720 156L800 132L910 150L1015 186L1140 108L1265 162L1395 92L1520 156L1600 132V320Z"/></svg></div>
+  <div class="ld-mist ld-m1"></div>
+  <div class="ld-layer ld-mid"><svg viewBox="0 0 1600 280" preserveAspectRatio="none"><path d="M0 280V195L95 148L190 172L310 106L430 154L545 118L670 168L800 136L895 148L990 172L1110 106L1230 154L1345 118L1470 168L1600 136V280Z"/></svg></div>
+  <div class="ld-mist ld-m2"></div>
+  <div class="ld-layer ld-trees"><svg viewBox="0 0 1600 220" preserveAspectRatio="none"><path d="M0 220V162L36 140L58 152L82 118L108 148L134 126L162 150L198 112L224 142L252 124L284 156L322 108L354 146L388 122L420 154L460 116L496 148L530 128L566 156L604 114L638 144L676 124L712 152L754 118L800 162L836 140L858 152L882 118L908 148L934 126L962 150L998 112L1024 142L1052 124L1084 156L1122 108L1154 146L1188 122L1220 154L1260 116L1296 148L1330 128L1366 156L1404 114L1438 144L1476 124L1512 152L1554 118L1600 162V220Z"/></svg></div>
+  <div class="ld-layer ld-fore"><svg viewBox="0 0 1600 160" preserveAspectRatio="none"><path d="M0 160V96C150 68 290 116 440 86C590 56 710 104 800 96C950 68 1090 116 1240 86C1390 56 1510 104 1600 96V160Z"/></svg></div>
+ </div>
+ <div class="ld">
+  <div class="ld-top">
+   <div class="ld-brand"><b>Jejak Puncak</b><small id="lm">Menuju Puncak</small></div>
+   <div class="ld-pct"><span id="lp">0</span><em>%</em></div>
+  </div>
+  <div class="ld-stage" aria-hidden="true">
+   <svg class="ld-trail" viewBox="0 0 600 118" preserveAspectRatio="xMidYMid meet">
+    <defs>
+     <linearGradient id="ldArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff6a33" stop-opacity=".22"/><stop offset="100%" stop-color="#ff6a33" stop-opacity="0"/></linearGradient>
+     <linearGradient id="ldBeam" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffd9a0" stop-opacity=".55"/><stop offset="100%" stop-color="#ffd9a0" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path class="ld-area" d="M18 98 76 86 128 90 186 68 242 74 308 46 360 54 422 28 468 34 526 18 576 26V118H18Z"/>
+    <path class="g" d="M18 98 76 86 128 90 186 68 242 74 308 46 360 54 422 28 468 34 526 18 576 26"/>
+    <path class="fg" pathLength="1" d="M18 98 76 86 128 90 186 68 242 74 308 46 360 54 422 28 468 34 526 18 576 26"/>
+    <path class="f" pathLength="1" d="M18 98 76 86 128 90 186 68 242 74 308 46 360 54 422 28 468 34 526 18 576 26"/>
+    <g class="ld-flag" transform="translate(576 26)">
+     <line x1="0" y1="0" x2="0" y2="-20"/>
+     <path class="fl-cloth" d="M0 -20 L13 -15.5 L0 -11 Z"/>
+    </g>
+    <g id="ld-hiker" class="ld-hiker" transform="translate(18 98)">
+     <g class="hk-dust"><circle cx="-11" cy="-2" r="1.4"/><circle cx="-16" cy="-4" r="1"/></g>
+     <g class="hk-rig">
+      <g class="hk-leg hk-leg-b"><path d="M0 -14 L-3 -7 L-6 0"/></g>
+      <g class="hk-arm hk-arm-b"><path d="M1 -24 L-4 -17"/></g>
+      <g class="hk-pack"><rect x="-10.5" y="-27.5" width="7.2" height="12.5" rx="2.6"/><rect class="pk-roll" x="-10" y="-30.2" width="6.2" height="3" rx="1.5"/></g>
+      <path class="hk-torso" d="M-1 -14 L2 -25"/>
+      <g class="hk-leg hk-leg-f"><path d="M0 -14 L4 -7 L6 0"/></g>
+      <g class="hk-head"><circle cx="3" cy="-29.5" r="3.4"/><path class="hk-cap" d="M0.2 -31.2 Q3.5 -34.2 7.4 -31.2"/><path class="hk-beam" d="M6.4 -30 L28 -35 L28 -23 Z"/></g>
+      <g class="hk-arm hk-arm-f"><path d="M2 -24 L7 -17"/><line class="hk-pole" x1="7" y1="-17" x2="11.5" y2="0"/></g>
+     </g>
+    </g>
+   </svg>
+  </div>
+  <div class="ld-bar"><i></i></div>
+  <div class="ld-foot"><span id="lt" role="status">Menyiapkan jalur</span><span class="ld-hint">Basecamp &rarr; Puncak</span></div>
+ </div>
+</div>
 <div id="veil"></div>
 
 <main id="menu" hidden>
