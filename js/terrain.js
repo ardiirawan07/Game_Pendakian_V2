@@ -8,6 +8,7 @@ export async function loadLayers(r,prog,size=1024){const n=LAYERS.length,cv=type
  const get=async(f)=>{const im=await loadBitmap(f);g.drawImage(im,0,0,size,size);im.close();prog&&prog(++k/(n*2));return g.getImageData(0,0,size,size).data};
  for(let i=0;i<n;i++){const o=i*size*size*4;const a=await get(`assets/tex/${LAYERS[i]}_d.jpg`);let mean=0;for(let q=0;q<a.length;q+=64)mean+=a[q]*.3+a[q+1]*.6+a[q+2]*.1;mean/=a.length/64;for(let q=0;q<a.length;q+=4)a[q+3]=clamp(128+(a[q]*.3+a[q+1]*.6+a[q+2]*.1-mean)*1.5,1,255);A.set(a,o);B.set(await get(`assets/tex/${LAYERS[i]}_n.jpg`),o)}
  const tx=(d,srgb)=>{const t=new T.DataArrayTexture(d,size,size,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t};
+ cv.width=cv.height=1;
  return{A:tx(A,true),B:tx(B,false)}}
 export function setWorldTextures(W){const dt=(d,n,f,ty,mip)=>{const t=new T.DataTexture(d,n,n,f,ty);t.magFilter=T.LinearFilter;t.minFilter=mip?T.LinearMipmapLinearFilter:T.LinearFilter;t.generateMipmaps=!!mip;t.needsUpdate=true;return t};
  for(const k of ['tH','tFH','tN','tMask','tTrail'])U[k].value?.dispose();

@@ -38,6 +38,23 @@ class Saluran{
  tutup(){this.hb?.();this.hb=null;this.hidup=false;const w=this.ws;this.ws=null;if(w){w.onclose=w.onmessage=null;try{w.close()}catch{}}}
 }
 
+export async function peekRoom(kode){
+ if(!SUPA)return null;
+ kode=String(kode||'').toUpperCase();
+ if(!/^[A-Z0-9]{5}$/.test(kode))return null;
+ const lama=ambil('jp.room');
+ if(lama&&lama.code==kode&&Date.now()-lama.at<6e5&&MT.includes(lama.R?.m))return lama.R.m;
+ const s=new Saluran('jp-'+kode,acak(8),{});
+ try{
+  await Promise.race([s.buka(),tunggu(2600).then(()=>{throw 0})]);
+  for(let i=0;i<10;i++){
+   for(const q of s.ada.values())if(q?.R&&MT.includes(q.R.m))return q.R.m;
+   await tunggu(200);
+  }
+ }catch{}finally{s.tutup()}
+ return null;
+}
+
 const L_=s=>s.ada.size>0;
 export class NetSupa{
  constructor(h){this.h=h;this.on=false;this.ps=new Map;this.off=0;this.lt=0;this.O=new Map;addEventListener('pagehide',()=>this.pamit());addEventListener('pageshow',e=>{if(e.persisted&&this.on){this.close();this.h.lost?.(false)}})}
