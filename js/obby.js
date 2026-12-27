@@ -197,12 +197,18 @@ function ukirJurang(W,O,pts,ti0,ti1,sd){
  const sm=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
 
  // kumpulkan titik jalur lain di sekitar bounding box jurang supaya pengecekan super cepat
- const otherPts=[];
- const exA=Math.max(0,ti0-10),exB=Math.min(tr.length-1,ti1+10);
+ // Lindungi tapak altar, tangga, dan jalur masuk/keluar dari tepi jurang yang dihaluskan B-spline.
+ const otherPts=[],nearPts=[];
+ for(const [p,arah] of [[pts[0],-1],[pts.at(-1),1]]){
+  for(let d=0;d<=3.1;d+=1){
+   nearPts.push({x:p.x+p.dx*d*arah,z:p.z+p.dz*d*arah});
+  }
+ }
+ const exA=Math.max(0,ti0-12),exB=Math.min(tr.length-1,ti1+12);
  for(let i=0;i<tr.length;i++){
-  if(i>=exA&&i<=exB)continue;
+  if(i>=ti0&&i<=ti1)continue;
   const p=tr[i];
-  if(p.x>=minX-28&&p.x<=maxX+28&&p.z>=minZ-28&&p.z<=maxZ+28)otherPts.push(p);
+  if(p.x>=minX-28&&p.x<=maxX+28&&p.z>=minZ-28&&p.z<=maxZ+28)(i>=exA&&i<=exB?nearPts:otherPts).push(p);
  }
 
  for(let j=j0;j<=j1;j++){
@@ -231,6 +237,10 @@ function ukirJurang(W,O,pts,ti0,ti1,sd){
     f*=sm(5.5,11.0,Math.sqrt(od));
     if(f<=.001)continue;
    }
+   let approachDist=Infinity;
+   for(const p of nearPts)approachDist=Math.min(approachDist,Math.hypot(p.x-x,p.z-z));
+   f*=sm(4.8,6.6,approachDist);
+   if(f<=.001)continue;
    const q=j*N+i;
    const depth=8.0+noise(x*.14+sd,z*.14)*1.25;
    const floorY=Math.min(H[q],rimY)-depth;
@@ -700,7 +710,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    // data gerbang invisible wall (hanya menutup sisi luar kiri-kanan pagar gerbang; celah tengah terbuka lega ±2.05m)
    const gateStart={x:pStart.x,z:pStart.z,y:pStart.y,c:Math.cos(pStart.yaw),s:Math.sin(pStart.yaw),openHW:2.05,wallHW:12};
    const gateEnd={x:pEnd.x,z:pEnd.z,y:pEnd.y,c:Math.cos(pEnd.yaw),s:Math.sin(pEnd.yaw),openHW:2.05,wallHW:12};
-   O.obbySegs.push({id:segId,segPos:si,sub,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,gateStart,gateEnd,done:false,warnT:0});
+   O.obbySegs.push({id:segId,segPos:si,sub,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,steps:totalSteps-1,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,gateStart,gateEnd,done:false,warnT:0});
   }
  }
  // helper pengecekan area obby/jurang supaya undakan, patok, batang, sampah & NPC tidak melayang di jurang
