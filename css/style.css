@@ -10,25 +10,15 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 #load{position:fixed;inset:0;z-index:50;background:#0a1115;display:grid;place-items:center;padding:clamp(20px,4vw,40px);overflow:hidden;transition:opacity .9s var(--ease)}
 #load.off{opacity:0;pointer-events:none}
 #load.off,#load.off *{animation-play-state:paused!important}
-.ld-bg{position:absolute;inset:-4%;overflow:hidden;pointer-events:none}
-.ld-sky{position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 100%,rgba(255,112,56,calc(.16 + var(--p,0)*.22)),rgba(29,52,61,.55) 42%,#091014 82%)}
-.ld-stars{position:absolute;inset:0 0 42%;opacity:calc(.75 - var(--p,0)*.4);transform:translate3d(calc(var(--px,0)*-6px),calc(var(--py,0)*-4px),0);background-image:radial-gradient(1.3px 1.3px at 14% 24%,#fff,transparent),radial-gradient(1.1px 1.1px at 28% 14%,#ffe6cc,transparent),radial-gradient(1.4px 1.4px at 44% 32%,#fff,transparent),radial-gradient(1px 1px at 62% 18%,#d7e7ff,transparent),radial-gradient(1.5px 1.5px at 78% 28%,#fff,transparent),radial-gradient(1.1px 1.1px at 88% 16%,#ffe6cc,transparent),radial-gradient(1px 1px at 20% 48%,#fff,transparent),radial-gradient(1.2px 1.2px at 53% 44%,#fff,transparent),radial-gradient(1.1px 1.1px at 71% 52%,#d7e7ff,transparent);animation:ldTwinkle 4.5s ease-in-out infinite alternate}
-.ld-sun{position:absolute;left:50%;bottom:calc(18% + var(--p,0)*14%);width:min(520px,78vw);height:min(520px,78vw);margin-left:calc(min(520px,78vw)*-.5);border-radius:50%;background:radial-gradient(circle,rgba(255,146,84,calc(.24 + var(--p,0)*.24)) 0%,rgba(255,106,51,calc(.12 + var(--p,0)*.1)) 36%,transparent 70%);transform:translate3d(calc(var(--px,0)*-10px),calc(var(--py,0)*-8px),0);filter:blur(10px)}
-.ld-layer{position:absolute;left:-6%;right:-6%;bottom:-2%;will-change:transform}
-.ld-layer svg{width:200%;height:100%;display:block;stroke:none}
-.ld-far{height:58%;transform:translate3d(calc(var(--px,0)*-12px - var(--p,0)*14px),calc(var(--py,0)*-6px),0)}
-.ld-far svg{fill:#15252c;animation:ldScroll 46s linear infinite}
-.ld-mid{height:46%;transform:translate3d(calc(var(--px,0)*-24px - var(--p,0)*28px),calc(var(--py,0)*-10px),0)}
-.ld-mid svg{fill:#101d22;animation:ldScroll 28s linear infinite}
-.ld-trees{height:33%;transform:translate3d(calc(var(--px,0)*-38px - var(--p,0)*44px),calc(var(--py,0)*-14px),0)}
-.ld-trees svg{fill:#0c161a;animation:ldScroll 17s linear infinite}
-.ld-fore{height:21%;transform:translate3d(calc(var(--px,0)*-52px - var(--p,0)*60px),calc(var(--py,0)*-18px),0)}
-.ld-fore svg{fill:#070d10;animation:ldScroll 11s linear infinite}
-.ld-mist{position:absolute;left:-15%;width:230%;pointer-events:none;border-radius:50%;filter:blur(26px)}
-.ld-m1{bottom:24%;height:16%;background:radial-gradient(ellipse at 25% 50%,rgba(196,222,226,.13),transparent 58%),radial-gradient(ellipse at 72% 50%,rgba(255,176,130,.12),transparent 54%);animation:ldMist 26s ease-in-out infinite alternate}
-.ld-m2{bottom:10%;height:15%;background:radial-gradient(ellipse at 35% 50%,rgba(255,152,96,.11),transparent 52%),radial-gradient(ellipse at 78% 50%,rgba(170,206,210,.1),transparent 58%);animation:ldMist 18s ease-in-out infinite alternate-reverse}
+.ld-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#10171a}
+.ld-photo{position:absolute;inset:-6%;background:url(../assets/load-bg.jpg) center 46%/cover no-repeat;will-change:transform;transform:translate3d(calc(var(--px,0)*-26px - var(--p,0)*18px),calc(var(--py,0)*-16px),0) scale(calc(1.06 + var(--p,0)*.05));filter:brightness(calc(.82 + var(--p,0)*.14)) contrast(1.04) saturate(1.08);transition:filter .35s ease-out}
+.ld-rays{position:absolute;inset:-8%;background:radial-gradient(52% 48% at 10% 34%,rgba(255,204,126,calc(.24 + var(--p,0)*.16)),rgba(255,142,74,.08) 48%,transparent 72%);mix-blend-mode:screen;will-change:transform;transform:translate3d(calc(var(--px,0)*-12px),calc(var(--py,0)*-8px),0)}
+.ld-mist{position:absolute;left:-20%;width:140%;pointer-events:none;filter:blur(34px);will-change:transform}
+.ld-m1{top:34%;height:26%;background:radial-gradient(ellipse at 28% 55%,rgba(255,232,204,.22),transparent 58%),radial-gradient(ellipse at 74% 48%,rgba(232,240,244,.16),transparent 60%);transform:translate3d(calc(var(--px,0)*-36px),calc(var(--py,0)*-12px),0);animation:ldMist 24s ease-in-out infinite alternate}
+.ld-m2{bottom:-6%;height:28%;background:radial-gradient(ellipse at 42% 60%,rgba(14,22,26,.55),transparent 62%),radial-gradient(ellipse at 78% 55%,rgba(255,190,132,.12),transparent 54%);transform:translate3d(calc(var(--px,0)*-48px),calc(var(--py,0)*-18px),0);animation:ldMist 18s ease-in-out infinite alternate-reverse}
+.ld-vignette{position:absolute;inset:0;background:radial-gradient(75% 70% at 50% 50%,rgba(8,13,16,.14) 0%,rgba(8,13,16,.58) 100%),linear-gradient(180deg,rgba(8,13,16,.38) 0%,transparent 28%,transparent 68%,rgba(8,13,16,.62) 100%)}
 
-.ld{position:relative;z-index:2;width:min(540px,100%);padding:clamp(20px,3vw,28px) clamp(20px,3.4vw,30px);border-radius:24px;background:linear-gradient(165deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 55%),rgba(10,16,19,.62);-webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18),0 24px 60px rgba(0,0,0,.45);transform:translate3d(calc(var(--px,0)*6px),calc(var(--py,0)*4px),0)}
+.ld{position:relative;z-index:2;width:min(540px,100%);padding:clamp(20px,3vw,28px) clamp(20px,3.4vw,30px);border-radius:24px;background:linear-gradient(165deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 55%),rgba(10,16,19,.56);-webkit-backdrop-filter:blur(20px) saturate(1.25);backdrop-filter:blur(20px) saturate(1.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.24),0 24px 64px rgba(0,0,0,.48);transform:translate3d(calc(var(--px,0)*9px),calc(var(--py,0)*6px),0)}
 .ld-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 .ld-brand b{display:block;font-weight:750;font-size:clamp(20px,3vw,24px);letter-spacing:-.02em;line-height:1.15}
 .ld-brand small{display:block;margin-top:3px;color:var(--mut);font-size:13px;font-weight:500}
@@ -72,9 +62,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 #lt{color:#dbe3df;font-weight:500}
 .ld-hint{color:var(--mut);font-size:12px;white-space:nowrap}
 
-@keyframes ldScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
-@keyframes ldMist{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,0,0)}}
-@keyframes ldTwinkle{from{opacity:.4}to{opacity:.85}}
+@keyframes ldMist{from{transform:translate3d(calc(var(--px,0)*-36px - 3%),calc(var(--py,0)*-12px),0)}to{transform:translate3d(calc(var(--px,0)*-36px + 3%),calc(var(--py,0)*-12px),0)}}
 @keyframes ldFlag{from{transform:skewY(-6deg) scaleX(.92)}to{transform:skewY(8deg) scaleX(1.06)}}
 @keyframes hkBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.4px)}}
 @keyframes hkLegF{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(28deg)}}
