@@ -527,6 +527,11 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
      }
     }
    }
+   if(pts.length>2){
+    // pastikan altar CP awal & akhir tidak pernah terlalu rendah dibanding pijakan pertama/terakhir
+    if(pts[1].y-pts[0].y>.45)pts[0].y=pts[1].y-.45;
+    if(pts[pts.length-2].y-pts[pts.length-1].y>.45)pts[pts.length-1].y=pts[pts.length-2].y-.45;
+   }
 
    const ti0=pts[0].ti,ti1=pts.at(-1).ti;
    // ukir jurang dalam di bawah lintasan obby (sebelum membuat tiang/tunggul agar menancap ke dasar jurang!)
@@ -554,10 +559,12 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
    // tambahkan tangga kayu kokoh berpagar pendek dari tanah jalur naik ke Altar CP Awal agar mulus dinaiki
    {
-    const rx=pStart.x-pStart.dx*3.05,rz=pStart.z-pStart.dz*3.05,ry0=W.h(rx,rz)+.04,ry1=pStart.y-.02;
+    const liftH=Math.max(.95,pStart.y-pStart.bh);
+    const stairLen=Math.max(2.0,liftH*1.9);
+    const rx=pStart.x-pStart.dx*(1.05+stairLen),rz=pStart.z-pStart.dz*(1.05+stairLen),ry0=W.h(rx,rz)+.04,ry1=pStart.y-.02;
     const info=segInfo(rx,rz,pStart.x-pStart.dx*1.05,pStart.z-pStart.dz*1.05);
     const rg=new T.Group(),kt=new Kit(),hd=info.len/2+.16,hw=.76,dy=ry1-ry0;
-    const nSt=6;
+    const nSt=Math.max(6,Math.round(stairLen*3));
     for(let j=0;j<nSt;j++){
      const f=(j+.5)/nSt,lz=(f-.5)*hd*2,ly=lerp(ry0,ry1,f)-(ry0+ry1)/2;
      kt.add(j%2?om.papan:om.gelap,papanKasar(hw*2,.07,hd*2/nSt+.06,ord*17+j),0,ly-.03,lz);
@@ -793,12 +800,15 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
    // tangga turun mulus dari CP Akhir kembali ke tanah jalur
    {
-    const rx=pEnd.x+pEnd.dx*3.05,rz=pEnd.z+pEnd.dz*3.05,ry0=pEnd.y-.02,ry1=W.h(rx,rz)+.04;
+    const liftH=Math.max(.95,pEnd.y-pEnd.bh);
+    const stairLen=Math.max(2.0,liftH*1.9);
+    const rx=pEnd.x+pEnd.dx*(1.05+stairLen),rz=pEnd.z+pEnd.dz*(1.05+stairLen),ry0=pEnd.y-.02,ry1=W.h(rx,rz)+.04;
     const info=segInfo(pEnd.x+pEnd.dx*1.05,pEnd.z+pEnd.dz*1.05,rx,rz);
     const rg=new T.Group(),kt=new Kit(),hd=info.len/2+.16,hw=.76,dy=ry1-ry0;
-    for(let j=0;j<6;j++){
-     const f=(j+.5)/6,lz=(f-.5)*hd*2,ly=lerp(ry0,ry1,f)-(ry0+ry1)/2;
-     kt.add(j%2?om.papan:om.gelap,papanKasar(hw*2,.07,hd*2/6+.06,ord*29+j),0,ly-.03,lz);
+    const nSt=Math.max(6,Math.round(stairLen*3));
+    for(let j=0;j<nSt;j++){
+     const f=(j+.5)/nSt,lz=(f-.5)*hd*2,ly=lerp(ry0,ry1,f)-(ry0+ry1)/2;
+     kt.add(j%2?om.papan:om.gelap,papanKasar(hw*2,.07,hd*2/nSt+.06,ord*29+j),0,ly-.03,lz);
     }
     for(const sx of[-hw*.85,hw*.85]){
      batang(kt,om.kulit,V(sx,-dy/2-.08,-hd),V(sx,dy/2-.08,hd),.06,.055,ord*31+sx,{sg:7});
