@@ -78,7 +78,7 @@ function suasanaPuncak(dt){const R=props.puncak,d=Math.hypot(R.c[0]-cam.pos.x,R.
 // camp dan pos: pusat keramaian pindah ke tempat terdekat, sisanya tidak digambar
 function suasanaKemah(){const R=props.kemah;let b=null,bd=1e9;const nt=.55*smooth(.08,-.05,U.uSun.value.y);for(const q of R.tempat){const d=Math.hypot(q.c[0]-cam.pos.x,q.c[1]-cam.pos.z);q.g.visible=d<150;if(q.asap)q.asap.visible=d<70;if(q.bahan)q.bahan.emissiveIntensity=nt;if(d<bd){bd=d;b=q}}if(props.puncak?.bahan)props.puncak.bahan.emissiveIntensity=nt;if(!b)return;R.c[0]=b.c[0];R.c[1]=b.c[1];if(S.t>(R.t1||0)){R.t1=S.t+.5;if(bd<70&&S.mode=='play'){let e=99;for(const q of wKemah.O)if(q.act=='gitar')e=Math.min(e,Math.hypot(q.x-me.pos.x,q.z-me.pos.z));if(e<17)snd.petik(R.nd=(R.nd||0)+1,smooth(17,3,e))}}}
 function jarakTumbuhan(){for(const q of veg.sets){q.d0??=q.dist;q.dist=q.d0*(S.lite?.7:1)*(S.luas?(Qx.level=='low'?1.25:1.6):1);q.n=Math.ceil(q.dist/q.cell)}veg.last.x=1e9}
-function keramaian(){const R=props.ramai,K=R.kend,d=Math.hypot(R.pusat[0]-cam.pos.x,R.pusat[1]-cam.pos.z);for(const q of R.kends||=[{K,p:R.pusat,jd:34}]){const e=Math.hypot(q.p[0]-cam.pos.x,q.p[1]-cam.pos.z);q.K.obj.visible=e<q.jd;q.K.jauh.visible=e>=q.jd&&e<q.jd+140;q.K.byg.pakai=e<Qx.shDist*.8+8;}if(R.tanam)for(const o of R.tanam){const e=Math.hypot(o.pusat[0]-cam.pos.x,o.pusat[1]-cam.pos.z)-o.pusat[2];o.visible=e<(Qx.level=='low'?20:40);o.geometry=o.bentuk[1]&&e>(Qx.level=='low'?2:7)?o.bentuk[1]:o.bentuk[0]}if(R.rinci)for(const o of R.rinci)o.visible=Math.hypot(o.pusat[0]-cam.pos.x,o.pusat[1]-cam.pos.z)-o.pusat[2]<(Qx.level=='low'?30:62);R.asap.visible=d<90;/* kampung tidak digambar dari jalur yang jauh, dan bayangannya hanya bila dekat */for(const k of R.kel){const q=k.pusat??=(()=>{const b=new T.Box3().setFromObject(k.obj),c=b.getCenter(new T.Vector3());return[c.x,c.z,b.getSize(new T.Vector3()).length()/2]})(),e=Math.hypot(q[0]-cam.pos.x,q[1]-cam.pos.z)-q[2];k.obj.visible=e<(k.satu?420:240);const sh=e<Qx.shDist*.6;if(k.sh!==sh){k.sh=sh;for(const o of k.satu?[k.obj]:k.obj.children){o.userData.cs??=o.castShadow;o.castShadow=sh&&o.userData.cs}}}if(S.mode!='play'||S.dt)return;const p=me.pos,o=warga.O,D=k=>{const q=o.find(q=>q.peran==k);return q?Math.hypot(q.x-p.x,q.z-p.z):99};
+function keramaian(){const R=props.ramai,K=R.kend,d=Math.hypot(R.pusat[0]-cam.pos.x,R.pusat[1]-cam.pos.z);for(const q of R.kends||=[{K,p:R.pusat,jd:34}]){const e=Math.hypot(q.p[0]-cam.pos.x,q.p[1]-cam.pos.z);q.K.obj.visible=e<q.jd;q.K.jauh.visible=e>=q.jd&&e<q.jd+140;q.K.byg.pakai=e<Qx.shDist*.8+8;}if(R.tanam)for(const o of R.tanam){const e=Math.hypot(o.pusat[0]-cam.pos.x,o.pusat[1]-cam.pos.z)-o.pusat[2];o.visible=e<(Qx.level=='low'?32:46);o.geometry=o.bentuk[1]&&e>(Qx.level=='low'?2:7)?o.bentuk[1]:o.bentuk[0]}if(R.rinci)for(const o of R.rinci)o.visible=Math.hypot(o.pusat[0]-cam.pos.x,o.pusat[1]-cam.pos.z)-o.pusat[2]<(Qx.level=='low'?30:62);R.asap.visible=d<90;/* kampung tidak digambar dari jalur yang jauh, dan bayangannya hanya bila dekat */for(const k of R.kel){const q=k.pusat??=(()=>{const b=new T.Box3().setFromObject(k.obj),c=b.getCenter(new T.Vector3());return[c.x,c.z,b.getSize(new T.Vector3()).length()/2]})(),e=Math.hypot(q[0]-cam.pos.x,q[1]-cam.pos.z)-q[2];k.obj.visible=e<(k.satu?420:240);const sh=e<Qx.shDist*.6;if(k.sh!==sh){k.sh=sh;for(const o of k.satu?[k.obj]:k.obj.children){o.userData.cs??=o.castShadow;o.castShadow=sh&&o.userData.cs}}}if(S.mode!='play'||S.dt)return;const p=me.pos,o=warga.O,D=k=>{const q=o.find(q=>q.peran==k);return q?Math.hypot(q.x-p.x,q.z-p.z):99};
  if(S.t>(R.t1||0)){R.t1=S.t+.5;const g=D('gitar');if(g<17&&warga.aktif(S.time%24)==1)snd.petik(R.nd=(R.nd||0)+1,smooth(17,3,g));const b=D('kipas');if(b<9)snd.noise(3800+Math.random()*2200,.42,.030*smooth(9,1.5,b),'bandpass')}
  if(S.t>(R.t2||0)){R.t2=S.t+6.5;const b=D('bakso');if(b<20)snd.mangkuk(smooth(20,3,b))}}
 async function warm(){applySun(true);for(let i=0;i<2;i++){frame(.016);await tick()}await siapkanBarang()}
@@ -109,52 +109,50 @@ function aktifkanCp(sg,cp){
   snd.win();toast(`Checkpoint ${cp.num} — ${sg.label} selesai!`,`Bonus +${sg.pts} poin & +${sg.stam} tenaga`,3.8,'place');save();
  }
 }
-// invisible wall anti-skip obby & checkpoint: blokir sisi kiri-kanan gerbang (tanpa batas tinggi), koridor tepi jurang, dan pintu keluar sebelum CP aktif
+// invisible wall anti-skip obby: hanya menutup sisi luar pagar gerbang & tepi luar jurang agar tidak menghalangi lompatan/rintangan
 function dindingObby(p,trailI,ox,oz){
  if(!props?.obbySegs?.length)return;
  let blockedMsg='';
  for(const sg of props.obbySegs){
   if(trailI<sg.ti0-10||trailI>sg.ti1+10)continue;
-  // aktifkan CP Awal / Akhir saat pendaki melewati gerbang (termasuk bila sambil melompat)
+  // aktifkan CP Awal / Akhir saat pendaki melewati altar (termasuk saat melompat)
   const cpS=sg.cpStart,cpE=sg.cpEnd;
-  if(cpS&&!cpS.active&&Math.hypot(p.x-cpS.x,p.z-cpS.z)<1.95&&p.y>=cpS.y-.65)aktifkanCp(sg,cpS);
-  if(cpE&&!sg.done&&(cpS?.active||S.onObby==sg.id)&&Math.hypot(p.x-cpE.x,p.z-cpE.z)<1.95&&p.y>=cpE.y-.60)aktifkanCp(sg,cpE);
+  if(cpS&&!cpS.active&&Math.hypot(p.x-cpS.x,p.z-cpS.z)<2.35&&p.y>=cpS.y-1.1)aktifkanCp(sg,cpS);
+  if(cpE&&!sg.done&&(cpS?.active||S.onObby==sg.id)&&Math.hypot(p.x-cpE.x,p.z-cpE.z)<2.35&&p.y>=cpE.y-1.0)aktifkanCp(sg,cpE);
 
-  // 1) Invisible wall tinggi di sisi kiri-kanan gerbang CP Awal & CP Akhir (hanya bukaan gerbang yang terbuka)
+  const onThisObby=(S.obbyPl&&S.obbyPl.seg==sg.id)||S.onObby==sg.id;
+
+  // 1) Invisible wall tinggi hanya di luar bukaan gerbang (sisi pagar kiri-kanan), tidak pernah menghalangi tengah/rintangan
   for(const gt of[sg.gateStart,sg.gateEnd]){
    if(!gt)continue;
    const dx=p.x-gt.x,dz=p.z-gt.z,u=dx*gt.c-dz*gt.s,v=dx*gt.s+dz*gt.c;
    const odx=ox-gt.x,odz=oz-gt.z,ov=odx*gt.s+odz*gt.c;
-   if(Math.abs(u)>=gt.openHW&&Math.abs(u)<=gt.wallHW&&(Math.abs(v)<1.08||(ov*v<=0&&Math.abs(ov)<3.5))){
-    const side=ov<0?-1:1,nv=side*1.12;
+   const openW=onThisObby?Math.max(gt.openHW,2.45):gt.openHW;
+   if(Math.abs(u)>=openW&&Math.abs(u)<=gt.wallHW&&(Math.abs(v)<.48||(ov*v<=0&&Math.abs(ov)<1.8))){
+    const side=ov<0?-1:1,nv=side*.52;
     p.x=gt.x+u*gt.c+nv*gt.s;p.z=gt.z-u*gt.s+nv*gt.c;
     blockedMsg='Lewati gerbang Checkpoint & pijakan obby';
    }
   }
-  // 2) Invisible wall koridor samping jurang agar tidak bisa memutar lewat bibir jurang
+  // 2) Invisible wall koridor samping jurang (lega ±4.8m untuk semua rintangan/rakit geser; tidak menarik pemain dari luar ke jurang)
   const jr=sg.jurang;
   if(jr){
-   const ps=jr.pts;let bd=1e9,bs=0,px=p.x,pz=p.z;
+   if(trailI<jr.ti0-6||trailI>jr.ti1+6){const tp=W.trail[trailI];if(tp&&Math.hypot(p.x-tp.x,p.z-tp.z)<6.5)continue}
+   const ps=jr.pts;let bd=1e9,obd=1e9,bs=0,px=p.x,pz=p.z;
    for(let k=0;k<ps.length-1;k++){
-    const a=ps[k],b=ps[k+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1,u=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/l2,0,1);
+    const a=ps[k],b=ps[k+1],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||1;
+    const u=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/l2,0,1);
     const qx=a.x+dx*u,qz=a.z+dz*u,d=Math.hypot(p.x-qx,p.z-qz);
     if(d<bd){bd=d;bs=lerp(jr.cum[k],jr.cum[k+1],u)/jr.totalL;px=qx;pz=qz}
+    const ou=clamp(((ox-a.x)*dx+(oz-a.z)*dz)/l2,0,1);
+    const od=Math.hypot(ox-(a.x+dx*ou),oz-(a.z+dz*ou));
+    if(od<obd)obd=od;
    }
-   if(bs>.05&&bs<.95&&bd>3.6&&bd<18){
-    p.x=px+(p.x-px)/bd*3.6;p.z=pz+(p.z-pz)/bd*3.6;
+   const corrW=4.8;
+   if(bs>.08&&bs<.92&&bd>corrW&&bd<16.5){
+    if(obd<=corrW+.15){p.x=px+(p.x-px)/bd*corrW;p.z=pz+(p.z-pz)/bd*corrW}
+    else{p.x=ox;p.z=oz}
     blockedMsg='Tidak bisa memutar melewati jurang obby';
-   }
-  }
-  // 3) Penahan anti-skip checkpoint: tidak bisa lolos melewati CP Akhir bila obby belum diselesaikan
-  if(!sg.done&&!S.g?.top){
-   const gs=sg.gateStart,ge=sg.gateEnd;
-   if(gs&&cpS&&!cpS.active){
-    const u=(p.x-gs.x)*gs.c-(p.z-gs.z)*gs.s,v=(p.x-gs.x)*gs.s+(p.z-gs.z)*gs.c,ov=(ox-gs.x)*gs.s+(oz-gs.z)*gs.c;
-    if(Math.abs(u)<gs.wallHW&&v>.65&&ov<=.75){p.x=gs.x+clamp(u,-gs.openHW+.2,gs.openHW-.2)*gs.c+.55*gs.s;p.z=gs.z-clamp(u,-gs.openHW+.2,gs.openHW-.2)*gs.s+.55*gs.c;blockedMsg='Sentuh Checkpoint awal dulu untuk masuk obby'}
-   }
-   if(ge){
-    const u=(p.x-ge.x)*ge.c-(p.z-ge.z)*ge.s,v=(p.x-ge.x)*ge.s+(p.z-ge.z)*ge.c,ov=(ox-ge.x)*ge.s+(oz-ge.z)*ge.c;
-    if(Math.abs(u)<ge.wallHW&&v>.55&&ov<=.70){p.x=ge.x+u*ge.c+.48*ge.s;p.z=ge.z-u*ge.s+.48*ge.c;blockedMsg='Selesaikan obby & sentuh Checkpoint akhir dulu'}
    }
   }
  }

@@ -223,8 +223,8 @@ function ukirJurang(W,O,pts,ti0,ti1,sd){
    const across=1-sm(10.8,14.6,bd);
    let f=along*across;
    if(f<=.001)continue;
-   // jaga jangan sampai jurang memotong jalur lain atau desa/ladang
-   if(O.ramai?.blok?.(x,z))continue;
+   // jaga jangan sampai jurang memotong jalur lain atau desa/ladang (termasuk margin B-spline 3 m)
+   if(O.ramai?.blok&&(O.ramai.blok(x,z)||O.ramai.blok(x+3,z)||O.ramai.blok(x-3,z)||O.ramai.blok(x,z+3)||O.ramai.blok(x,z-3)))continue;
    if(otherPts.length){
     let od=1e9;
     for(const op of otherPts){const d=(op.x-x)**2+(op.z-z)**2;if(d<od)od=d}
@@ -261,8 +261,8 @@ function pagarTepiJurang({W,G,O,A,om,r,p,ti0,ti1,sd}){
  const cY=Math.cos(p.yaw),sY=Math.sin(p.yaw);
  const step=2.1;
  for(const side of[-1,1]){
-  const xs=[side*1.55];
-  for(let d=1.55+step;d<=12.4;d+=step){
+  const xs=[side*1.95];
+  for(let d=1.95+step;d<=12.6;d+=step){
    const wx=p.x+side*d*cY,wz=p.z-side*d*sY;
    if(O.ramai?.blok?.(wx,wz))break;
    if(distJalurLain(W.trail,wx,wz,ti0,ti1,9)<5.2)break;
@@ -284,7 +284,7 @@ function pagarTepiJurang({W,G,O,A,om,r,p,ti0,ti1,sd}){
   }
   const xMin=Math.min(xs[0],xs.at(-1)),xMax=Math.max(xs[0],xs.at(-1)),mid=(xMin+xMax)/2,hw=(xMax-xMin)/2;
   const mx=p.x+mid*cY,mz=p.z-mid*sY;
-  O.walls.push({x:mx,z:mz,c:cY,s:sY,hw,hd:.35,y0:p.origBh-4,h:8,low:true});
+  O.walls.push({x:mx,z:mz,c:cY,s:sY,hw,hd:.32,y0:p.origBh-.5,h:1.5,low:true});
  }
  grp.add(kt.out().obj);
  grp.position.set(p.x,p.origBh,p.z);grp.rotation.y=p.yaw;
@@ -332,8 +332,16 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
   const thA=pickTheme(si*2,[lastThemeId]);
   const thB=si==totalSegs-1?SUMMIT:pickTheme(si*2+1,[thA.id]);
   const segThemes=[thA,thB];
-  const segStartLo=Math.max(si==0&&O.ramai?106:12,pA.i+9);
-  const segEndHi=Math.min(tr.length-10,pB.i-8);
+  let segStartLo=Math.max(si==0&&O.ramai?106:12,pA.i+10);
+  const segEndHi=Math.min(tr.length-10,pB.i-10);
+  // lewati area desa/ladang pada awal segmen agar pembagian jarak Obby 1 & Obby 2 merata di jalur hutan
+  if(O.ramai?.blok){
+   while(segStartLo<segEndHi-40){
+    const qp=tr[segStartLo],qd=dir(segStartLo);
+    if(!O.ramai.blok(qp.x,qp.z)&&!O.ramai.blok(qp.x-qd[1]*12,qp.z+qd[0]*12)&&!O.ramai.blok(qp.x+qd[1]*12,qp.z-qd[0]*12))break;
+    segStartLo+=2;
+   }
+  }
   const availSpan=segEndHi-segStartLo;
 
   for(let sub=0;sub<2;sub++){
@@ -349,17 +357,19 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
    if(hi<=lo)continue;
 
-   // bagi ruas menjadi 2 zona: Obby 1 di sepertiga awal, Obby 2 di sepertiga akhir menjelang pos
-   const prefLo=sub==0?lo:clamp(Math.round(lerp(lo,hi,.48)),lo,hi);
-   const prefHi=sub==0?clamp(Math.round(lerp(lo,hi,.52)),lo,hi):hi;
-   const mid=clamp(Math.round(lerp(lo,hi,sub==0?.27:.73)),lo,hi);
+   // bagi ruas menjadi 3 jeda seimbang: Pos A -> Obby 1 (~22%), Obby 1 -> Obby 2 (jauh & lega), Obby 2 -> Pos B (~22%)
+   const prefLo=sub==0?lo:clamp(Math.round(lerp(lo,hi,.64)),lo,hi);
+   const prefHi=sub==0?clamp(Math.round(lerp(lo,hi,.36)),lo,hi):hi;
+   const mid=clamp(Math.round(lerp(lo,hi,sub==0?.22:.78)),lo,hi);
+   const minGapTi=Math.max(24,Math.floor((availSpan-span*2)*.34));
+   const searchDirs=sub==0?[-1,1]:[1,-1];
    let best=-1;
    for(const pass of[0,1,2]){
     const strict=pass==0,usePref=pass<2;
     const rLo=usePref?prefLo:lo,rHi=usePref?prefHi:hi;
     const cMid=clamp(mid,rLo,rHi),maxOff=Math.max(cMid-rLo,rHi-cMid);
     for(let off=0;off<=maxOff;off++){
-     for(const sg of[1,-1]){
+     for(const sg of searchDirs){
       const c=cMid+off*sg;
       if(c<rLo||c>rHi)continue;
       const cEnd=Math.min(tr.length-1,c+span);
@@ -368,16 +378,17 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
       if(W.pos.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<posR||Math.hypot(q.x-p2.x,q.z-p2.z)<posR))continue;
       if(W.bridge&&(Math.hypot(W.bridge.x-p.x,W.bridge.z-p.z)<(strict?20:13)||Math.hypot(W.bridge.x-p2.x,W.bridge.z-p2.z)<(strict?20:13)))continue;
       if(strict&&(O.logs.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<10)||O.lows.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<10)))continue;
-      // pastikan tidak bertumpuk dengan obby lain (baik secara indeks jalur maupun jarak 2D)
-      const sepTi=pass==2?8:12;
-      if(O.obbySegs.some(q=>!(cEnd+sepTi<q.ti0||c-sepTi>q.ti1)||Math.hypot(q.startX-p.x,q.startZ-p.z)<22||Math.hypot(q.endX-p.x,q.endZ-p.z)<18||Math.hypot(q.startX-p2.x,q.startZ-p2.z)<18))continue;
+      // pastikan Obby 1 & Obby 2 selalu berjauhan (indeks jalur & jarak 2D)
+      const sepTi=pass==2?Math.max(20,Math.floor(minGapTi*.65)):minGapTi;
+      const sep2D=pass==2?28:38;
+      if(O.obbySegs.some(q=>!(cEnd+sepTi<q.ti0||c-sepTi>q.ti1)||Math.hypot(q.startX-p.x,q.startZ-p.z)<sep2D||Math.hypot(q.endX-p.x,q.endZ-p.z)<sep2D||Math.hypot(q.startX-p2.x,q.startZ-p2.z)<sep2D))continue;
       // pastikan tidak menabrak desa/ladang maupun ruas jalur lain (switchback) di sekitarnya
       let bad=false;
       const minOther=strict?19:13.5;
       for(let s=0;s<=4;s++){
        const qi=clamp(Math.round(lerp(c,cEnd,s/4)),2,tr.length-3),qp=tr[qi],qd=dir(qi);
        if(O.ramai?.blok){
-        if(O.ramai.blok(qp.x,qp.z)||O.ramai.blok(qp.x-qd[1]*10,qp.z+qd[0]*10)||O.ramai.blok(qp.x+qd[1]*10,qp.z-qd[0]*10)){bad=true;break}
+        if(O.ramai.blok(qp.x,qp.z)||O.ramai.blok(qp.x-qd[1]*10,qp.z+qd[0]*10)||O.ramai.blok(qp.x+qd[1]*10,qp.z-qd[0]*10)||O.ramai.blok(qp.x-qd[1]*16,qp.z+qd[0]*16)||O.ramai.blok(qp.x+qd[1]*16,qp.z-qd[0]*16)){bad=true;break}
        }
        if(distJalurLain(tr,qp.x,qp.z,c,cEnd,10)<minOther){bad=true;break}
       }
@@ -685,9 +696,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
     addPl({seg:segId,idx:totalSteps,shape:'box',ramp:true,x:info.mx,z:info.mz,y:(ry0+ry1)/2,y0:ry0,y1:ry1,baseX:info.mx,baseZ:info.mz,baseY:(ry0+ry1)/2,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.14,hd:hd+.14,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:rg,isEnd:false});
    }
 
-   // data gerbang invisible wall (sisi kiri-kanan gerbang CP Awal & Akhir, koridor samping jurang, serta penahan exit sebelum CP Akhir aktif)
-   const gateStart={x:pStart.x,z:pStart.z,y:pStart.y,c:Math.cos(pStart.yaw),s:Math.sin(pStart.yaw),openHW:1.26,wallHW:18};
-   const gateEnd={x:pEnd.x,z:pEnd.z,y:pEnd.y,c:Math.cos(pEnd.yaw),s:Math.sin(pEnd.yaw),openHW:1.26,wallHW:18};
+   // data gerbang invisible wall (hanya menutup sisi luar kiri-kanan pagar gerbang; celah tengah terbuka lega ±2.05m)
+   const gateStart={x:pStart.x,z:pStart.z,y:pStart.y,c:Math.cos(pStart.yaw),s:Math.sin(pStart.yaw),openHW:2.05,wallHW:16};
+   const gateEnd={x:pEnd.x,z:pEnd.z,y:pEnd.y,c:Math.cos(pEnd.yaw),s:Math.sin(pEnd.yaw),openHW:2.05,wallHW:16};
    O.obbySegs.push({id:segId,segPos:si,sub,lv,type:th.id,label:th.label,toName:pB.name,pts:55+lv*20,stam:12+lv*2,startX:pStart.x,startY:pStart.y,startZ:pStart.z,startYaw:pStart.yaw,endX:pEnd.x,endY:pEnd.y,endZ:pEnd.z,ti0,ti1,plats,cpStart:cpStartObj,cpEnd:cpEndObj,jurang,gateStart,gateEnd,done:false,warnT:0});
   }
  }
