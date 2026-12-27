@@ -378,8 +378,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    // panjang lintasan megah & mengalir dengan jarak lompat yang nyaman TANPA sprint
    const isLong=th.id=='batang'||th.id=='jembatan';
    const compact=availSpan<75;
-   const nPieces=compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
-   const stepTi=isLong?1.90:1.30;
+   const jembatanPrau=M.id==='prau'&&ord===1&&th.id==='jembatan';
+   const nPieces=jembatanPrau?8:compact?(isLong?5:6):(isLong?6:Math.min(8,6+Math.floor(diff*2)));
+   const stepTi=jembatanPrau?2.15:isLong?1.90:1.30;
    const totalSteps=nPieces+2; // 0 = CP Awal, 1..nPieces = rintangan, nPieces+1 = CP Akhir
    const span=Math.ceil(totalSteps*stepTi)+2;
    const lo=segStartLo,hi=Math.min(tr.length-span-6,segEndHi-span);
@@ -440,7 +441,9 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
    let curH=0;
    for(let k=0;k<=totalSteps;k++){
     const ti=clamp(Math.round(best+k*stepTi),4,tr.length-5);
-    const tp=tr[ti],td=dir(ti),tnx=-td[1],tnz=td[0],yaw=Math.atan2(td[0],td[1]);
+    const fi=jembatanPrau&&k>0&&k<totalSteps?best+k*(Math.round(totalSteps*stepTi)/totalSteps):ti;
+    const a=tr[Math.floor(fi)],b=tr[Math.ceil(fi)];
+    const tp={x:lerp(a.x,b.x,fi%1),z:lerp(a.z,b.z,fi%1)},td=dir(ti),tnx=-td[1],tnz=td[0],yaw=Math.atan2(td[0],td[1]);
     const f=k/totalSteps;
     // mulai di altar tinggi (+0.95m), lalu naik dramatis sampai +2.0m..+3.0m di atas lereng gunung
     const arc=Math.sin(f*Math.PI);
@@ -558,10 +561,12 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
 
     }else if(kind=='jembatan'){
      // JEMBATAN PAPAN KAYU TINGGI BERPAGAR DENGAN CELAH LOMPAT NYAMAN TANPA SPRINT
-     const info=segInfo(prev.x,prev.z,pt.x,pt.z);
-     const gap=lerp(.60,.86,diff);
-     const usable=Math.max(2.1,info.len-gap);
-     const y0=lerp(prev.y,pt.y,.3),y1=pt.y;
+     const info=jembatanPrau?segInfo(prev.x,prev.z,next.x,next.z):segInfo(prev.x,prev.z,pt.x,pt.z);
+     const gap=jembatanPrau?1.02:lerp(.60,.86,diff);
+     const prevDist=Math.hypot(pt.x-prev.x,pt.z-prev.z),nextDist=Math.hypot(next.x-pt.x,next.z-pt.z);
+     const usable=jembatanPrau?Math.min(prevDist,nextDist)-gap:Math.max(2.1,info.len-gap);
+     const y0=jembatanPrau?lerp(pt.y,prev.y,usable/(2*prevDist)):lerp(prev.y,pt.y,.3);
+     const y1=jembatanPrau?lerp(pt.y,next.y,usable/(2*nextDist)):pt.y;
      const mx=pt.x,mz=pt.z,my=(y0+y1)/2,dy=y1-y0;
      const hw=lerp(.82,.68,diff),hd=usable/2;
      const grp=new T.Group(),kt=new Kit();
@@ -587,7 +592,7 @@ export function buildObby({W,A,G,O,M_,zones,dir,at,board,post}){
      grp.add(kt.out().obj);
      grp.position.set(mx,my,mz);grp.rotation.y=info.yaw;
      G.add(grp);
-     addPl({seg:segId,idx:k,shape:'box',ramp:true,x:mx,z:mz,y:my,y0,y1,baseX:mx,baseZ:mz,baseY:my,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+.10,hd:hd+.12,amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
+     addPl({seg:segId,idx:k,shape:'box',ramp:true,x:mx,z:mz,y:my,y0,y1,baseX:mx,baseZ:mz,baseY:my,c:Math.cos(info.yaw),s:Math.sin(info.yaw),nx:-info.dz,nz:info.dx,r:Math.hypot(hw,hd)+.2,hw:hw+(jembatanPrau?0:.10),hd:hd+(jembatanPrau?0:.12),amp:0,ampX:0,spd:0,ph:0,fragile:false,holdDur:0,fState:0,fT:0,mesh:grp,isEnd:false});
 
     }else if(kind=='tunggul'){
      // TUNGGUL POHON RAKSASA BERTINGKAT (khas Mount Pixi!)
